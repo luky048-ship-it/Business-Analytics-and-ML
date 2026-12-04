@@ -14,8 +14,12 @@ dependencies = [
     "networkx>=3.7",
     "numpy>=2.5.4",
     "pandas>=3.1.1",
+    "plotly>=7.2.0",
+    "pm4py>=2.7.23.16",
+    "pyarrow>=26.0.1",
     "scikit-learn>=1.9.1",
     "seaborn>=0.13.2",
+    "streamlit>=1.68.0",
 ]
 
 [project.scripts]
