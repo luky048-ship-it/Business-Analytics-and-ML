@@ -1,0 +1,37 @@
+{
+  "addressee": "process owner, head of operations",
+  "assumptions": [
+    "association, not effect; observational data, no experiment",
+    "early close is an accounting rule change; lead reduction follows by construction",
+    "conversion unchanged under early close"
+  ],
+  "finding": "application lives ~19 days with minutes of real work; follow-up after offer is a fixed +4 calendar day timer, not human SLA",
+  "owner": "process owner",
+  "proof": {
+    "cancel_after_call_median_h": 640.9287613888889,
+    "cancel_after_call_share": 0.8186175822068833,
+    "flow_efficiency_p50": 0.0010877930240688182,
+    "followup_on_rule_share": 0.8523586031341978,
+    "followup_p50_h": 95.835205,
+    "lead_decision_p50_h": 457.62436194444444,
+    "wait_wait_client_call_share": 0.7123342782351839
+  },
+  "proposed_change": "reconfigure the waiting rule after offer and close inactive applications after 21 days without events",
+  "scenario_early_close": {
+    "affected": 7787,
+    "affected_share": 0.7465247819001054,
+    "conversion_note": "conversion unchanged",
+    "lead_delta_p50_h": 0.0,
+    "median_saving_h": 139.66047805555547,
+    "new_lead_p50_h": 457.62436194444444,
+    "status": "accounting_rule_change",
+    "threshold_d": 21.0,
+    "total_saving_h": 1081551.5051033334
+  },
+  "scenario_early_contact": {
+    "followup_on_rule_share": 0.8523586031341978,
+    "recommendation": "experiment needed",
+    "status": "not_identifiable"
+  },
+  "verification": "re-run VERIFY.md fragments on events.parquet; re-run scripts/02_silver.py and 03_cases.py and 04_gold.py"
+}

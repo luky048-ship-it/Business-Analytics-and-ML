@@ -1,0 +1,322 @@
+{
+  "schema_version": 1,
+  "timezone": "Europe/Amsterdam",
+  "working_window": {
+    "weekdays": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "start": "08:00",
+    "end": "18:00",
+    "note": "Пн-Пт 08:00-18:00 по Europe/Amsterdam; считается точное пересечение интервалов, не флаг часа события"
+  },
+  "terminal_states": [
+    "A_Pending",
+    "A_Cancelled",
+    "A_Denied"
+  ],
+  "system_resources": [
+    "User_1"
+  ],
+  "offer_conversation_gap_h": 8,
+  "sla_first_contact_h": null,
+  "sla_status": "not_fixed_pending_decision_protocol",
+  "inactive_close_days": 21,
+  "sample_cases_n": 400,
+  "sample_seed": 42,
+  "columns": {
+    "case_id": "case_id",
+    "activity": "activity",
+    "ts": "ts",
+    "resource": "resource",
+    "lifecycle": "lifecycle:transition",
+    "origin": "EventOrigin"
+  },
+  "contract": {
+    "enforce": true,
+    "n_columns": 19,
+    "n_events": 1202267,
+    "n_cases": 31509,
+    "n_activities": 26,
+    "n_resources": 149,
+    "median_case_duration_h": 458.1,
+    "user_1_events": 148404,
+    "user_1_share": 0.1234,
+    "terminal_counts": {
+      "A_Pending": 17228,
+      "A_Cancelled": 10431,
+      "A_Denied": 3752
+    },
+    "censored_cases": 98,
+    "offer_create_events": 42995,
+    "w_complete_schedule_events": 31532,
+    "required_columns": [
+      "Action",
+      "resource",
+      "activity",
+      "EventOrigin",
+      "EventID",
+      "lifecycle:transition",
+      "ts",
+      "case:LoanGoal",
+      "case:ApplicationType",
+      "case_id",
+      "case:RequestedAmount",
+      "FirstWithdrawalAmount",
+      "NumberOfTerms",
+      "Accepted",
+      "MonthlyCost",
+      "Selected",
+      "CreditScore",
+      "OfferedAmount",
+      "OfferID"
+    ]
+  },
+  "activities": {
+    "application_create": "A_Create Application",
+    "offer_create": "O_Create Offer",
+    "offer_sent_prefix": "O_Sent",
+    "offer_returned": "O_Returned",
+    "call_after_offers": "W_Call after offers",
+    "call_incomplete_files": "W_Call incomplete files",
+    "w_complete_activity": "W_Complete application",
+    "workflow_origin": "Workflow"
+  },
+  "lifecycle": {
+    "schedule": "schedule",
+    "start": "start",
+    "resume": "resume",
+    "suspend": "suspend",
+    "complete": "complete",
+    "ate_abort": "ate_abort",
+    "withdraw": "withdraw",
+    "active": [
+      "start",
+      "resume"
+    ],
+    "closure": [
+      "complete",
+      "ate_abort",
+      "withdraw"
+    ]
+  },
+  "instances": {
+    "source_origin": "Workflow",
+    "instant_marker_prefixes": [
+      "A_",
+      "O_"
+    ]
+  },
+  "wait_kind": {
+    "values": [
+      "system_cycle",
+      "marker_gap",
+      "active_work",
+      "wait_employee",
+      "wait_client_call",
+      "pause_other",
+      "after_complete"
+    ],
+    "labels": {
+      "system_cycle": "системный такт",
+      "marker_gap": "зазор между маркерами",
+      "active_work": "активная работа",
+      "wait_employee": "ожидание сотрудника",
+      "wait_client_call": "ожидание клиента (звонок)",
+      "pause_other": "пауза прочей задачи",
+      "after_complete": "переход после завершения задачи"
+    },
+    "rule": "по левому событию интервала; порядок: system_cycle -> marker_gap -> active_work -> wait_employee -> wait_client_call -> pause_other -> after_complete",
+    "call_activities": [
+      "W_Call after offers",
+      "W_Call incomplete files"
+    ],
+    "marker_prefixes": [
+      "A_",
+      "O_"
+    ],
+    "active_lifecycles": [
+      "start",
+      "resume"
+    ],
+    "employee_wait_lifecycle": "schedule",
+    "client_wait_lifecycles": [
+      "suspend",
+      "ate_abort"
+    ],
+    "pause_lifecycles": [
+      "suspend",
+      "ate_abort",
+      "withdraw"
+    ],
+    "complete_lifecycle": "complete"
+  },
+  "offers": {
+    "modes": {
+      "first": "first",
+      "rapid_repeat": "rapid_repeat",
+      "delayed_repeat": "delayed_repeat"
+    },
+    "selected_true_values": [
+      true,
+      "True"
+    ],
+    "accepted_true_values": [
+      true,
+      "True"
+    ],
+    "credit_score_skip_value": 0,
+    "preceded_by_return_definition": "между предыдущим O_Create Offer (или t0) и текущим есть O_Returned"
+  },
+  "variants": {
+    "top_n": [
+      5,
+      20,
+      100,
+      500
+    ],
+    "pareto_cum_share": 0.8
+  },
+  "dfg": {
+    "edge_measure": "case_share",
+    "default_min_edge_share": 0.05,
+    "slider_min": 0.01,
+    "slider_max": 0.5,
+    "collapse_self_loops": true
+  },
+  "sojourn": {
+    "case_level": "sojourn_case",
+    "instance_level": "sojourn_instance"
+  },
+  "definitions": {
+    "lead_total": "первое событие кейса -> последнее событие кейса",
+    "lead_decision": "первое событие кейса -> первое событие из terminal_states",
+    "time_to_offer": "первое событие кейса -> первый O_Sent* (клиент узнал об оффере)",
+    "time_to_offer_created": "первое событие кейса -> первый O_Create Offer (вторичное поле)",
+    "censored": "кейс без события из terminal_states",
+    "flow_efficiency": "active_s / lead_decision_s, только нецензурированные; active_s — объединение человеческих сегментов start/resume, обрезанное по t_decision (не сумма: параллельные задачи не двоятся)",
+    "active_s_case": "объединение интервалов start/resume в кейсе, обрезанное по t_decision; используется для flow_efficiency",
+    "active_s_instance": "сумма сегментов внутри экземпляра; сегменты одного экземпляра не пересекаются",
+    "wait_employee": "t_first_start - t_schedule по экземплярам; интервальная доля wait_employee близка к нулю, потому что schedule почти всегда сразу перекрывается маркером — это артефакт классификации, а не отсутствие очереди; реальная очередь — отдельная перекрывающаяся мера sum(queue_s) по экземплярам, медиана 1.61 ч на кейс",
+    "wait_client_call": "интервалы после suspend/ate_abort звонковых активностей до следующего события кейса; нижняя граница ожидания клиента, так как pause_other (приостановленные незвонковые задачи, часть — ожидание документов) сюда не входит",
+    "queue_sum": "сумма queue_s по экземплярам кейса (перекрывающаяся мера, не складывать с интервальной декомпозицией); медиана 1.61 ч",
+    "e1": "доля смен исполнителя между соседними человеческими сегментами start/resume",
+    "e1_naive": "доля смен исполнителя между соседними человеческими событиями (контрпример)",
+    "selected_conversion": "доля кейсов, где хотя бы один оффер Selected == True",
+    "accepted": "per-offer Accepted; не конверсия и не смешивать с Selected",
+    "sojourn_case": "первое -> последнее событие активности в кейсе",
+    "sojourn_instance": "t_schedule -> t_end экземпляра",
+    "first_contact_followup": "первый resume W_Call after offers после O_Sent; initial start не считать контактом, так как он создаётся автоматически при отправке оффера",
+    "cancel_after_call": "доля отмен, которым непосредственно предшествовал обзвон: строгий переход W_Call after offers -> A_Cancelled; медиана последнего интервала перед отменой — отдельное поле, не время в цикле обзвона",
+    "queue_without_closure": "экземпляр без события closure (complete/ate_abort/withdraw); отдельно never_started и started_no_closure"
+  },
+  "scenario_assumptions": {
+    "note": "ассоциация, не эффект; данные наблюдательные, эксперимента нет",
+    "early_close": {
+      "status": "accounting_rule_change",
+      "rule": "кейс без событий inactive_close_days после последнего события закрывается",
+      "what_changes": "правило учёта, а не улучшение процесса",
+      "measurable_effect": "снижение WIP и числа бесплодных попыток дозвона; конверсия не меняется; медиана lead_decision не меняется (delta p50 0.0)",
+      "lead_time_note": "проверено квантилями: затронуто 7787/31411 (24.8% нецензурированных), min до 554.9 ч > p50 457.6 ч и min после 504.1 ч > p50 — все затронутые остаются выше медианы; эффект в хвосте: p75 -114.9 ч, p90 -52.1 ч, p95 -40.9 ч; сокращение хвоста получается по построению и не является эффектом улучшения",
+      "verified": {
+        "affected": 7787,
+        "affected_share_noncen": 0.2479,
+        "min_before_h": 554.9,
+        "min_after_h": 504.1,
+        "global_p50_h": 457.6,
+        "delta_p50_h": 0.0,
+        "delta_p75_h": 114.85,
+        "delta_p90_h": 52.07,
+        "delta_p95_h": 40.92
+      }
+    },
+    "early_contact": {
+      "status": "not_identifiable",
+      "reason": "follow-up после оффера — фиксированный таймер 4 календарных дня с переносом воскресенья на понедельник; наблюдательные данные не идентифицируют причинный эффект изменения таймера",
+      "recommendation": "нужен эксперимент",
+      "off_rule_share": 0.1476,
+      "off_rule_breakdown": "ранний ручной контакт 502 кейса (2.0% follow-up: -5д 5, -4д 186, -3д 37, -2д 135, -1д 139); сдвиг +1 день 1866; сдвиг +2 дня 921; длинный хвост >=3 дней 423; всего вне правила 3712/25142",
+      "conclusion": "нарушения систематические (переполнение пика понедельника, пропуск воскресенья, праздники), а не разброс человеческого SLA; таймер подтверждается; сравнение дат календарное naive (DST-safe), tz-aware midnight == давало ложные 310 вне правила на переходе CEST->CET",
+      "on_rule_share": 0.8524,
+      "history": "до DST-фикса: off_rule 0.173 / on_rule 0.826 (20773/25142); после перехода на календарные даты: off 0.1476 / on 0.8524 (21430/25142); старое значение оставлено в notes.md"
+    }
+  },
+  "kpi": {
+    "lead_decision": {
+      "definition": "p50/p95 lead_decision по нецензурированным кейсам",
+      "direction": "lower_is_better",
+      "threshold_source": "assumed",
+      "threshold_status": "not_agreed_with_process_owner",
+      "target": {
+        "p50_h": 432,
+        "p95_h": 960
+      },
+      "warning": {
+        "p50_h": 480,
+        "p95_h": 1080
+      },
+      "action": "разобрать ожидание клиента и правило follow-up; для хвоста — раннее закрытие"
+    },
+    "flow_efficiency": {
+      "definition": "p50 active_s / lead_decision_s по нецензурированным кейсам",
+      "direction": "higher_is_better",
+      "threshold_source": "assumed",
+      "threshold_status": "not_agreed_with_process_owner",
+      "target": 0.002,
+      "warning": 0.001,
+      "action": "сократить переключения и ожидание, проверить передачу работы"
+    },
+    "wait_split": {
+      "definition": "медианные доли wait_client_call (нижняя граница ожидания клиента) и wait_employee (артефакт ~0, не трактовать) в lead_decision по интервальной декомпозиции плюс отдельная перекрывающаяся мера очереди sum(queue_s), медиана 1.61 ч",
+      "ui_prohibition": "запрещено формулировать «ожидание сотрудника отсутствует»; корректно: «интервальная доля wait_employee близка к нулю, потому что schedule перекрывается маркером; очередь измеряется отдельно по экземплярам»",
+      "wait_client_call_is_lower_bound": true,
+      "direction": {
+        "wait_employee_share": "lower_is_better",
+        "wait_client_share": "lower_is_better"
+      },
+      "threshold_source": "assumed",
+      "threshold_status": "not_agreed_with_process_owner",
+      "target": {
+        "wait_employee_share": 0.01,
+        "wait_client_share": 0.6
+      },
+      "warning": {
+        "wait_employee_share": 0.02,
+        "wait_client_share": 0.7
+      },
+      "action": "SLA/follow-up и напоминания; не складывать с очередью по экземплярам"
+    },
+    "selected_conversion": {
+      "definition": "доля кейсов, где хотя бы один оффер Selected == True",
+      "direction": "higher_is_better",
+      "threshold_source": "assumed",
+      "threshold_status": "not_agreed_with_process_owner",
+      "target": 0.7,
+      "warning": 0.65,
+      "action": "проверить мультиоффер и качество оффера; Accepted не смешивать"
+    },
+    "cancel_after_call": {
+      "definition": "доля отмен, которым непосредственно предшествовал обзвон (строгий переход W_Call after offers -> A_Cancelled 0.8186), и медиана последнего интервала перед отменой; широкое 'любой звонок до отмены' 0.9895 — справочный фон, не находка",
+      "direction": {
+        "share": "lower_is_better",
+        "median_last_interval_h": "lower_is_better"
+      },
+      "threshold_source": "assumed",
+      "threshold_status": "not_agreed_with_process_owner",
+      "target": {
+        "share": 0.8,
+        "median_last_interval_h": 504
+      },
+      "warning": {
+        "share": 0.85,
+        "median_last_interval_h": 600
+      },
+      "action": "правило раннего закрытия неактивных заявок; медиана — диагностика, не цель",
+      "sensitivity_wide_is_reference": true,
+      "sensitivity_wide_note": "широкое 'был любой звонок до отмены' 0.9895 — фон: W_Call есть в 99.53% кейсов (31362/31509); в UI только справочно, рядом со строгим 0.8186 не ставить как равнозначную метрику"
+    }
+  }
+}

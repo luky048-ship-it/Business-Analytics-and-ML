@@ -1,0 +1,76 @@
+{
+  "cancel_after_call": {
+    "action": "правило раннего закрытия неактивных заявок; медиана — диагностика, не цель",
+    "definition": "доля отмен, которым непосредственно предшествовал обзвон (строгий переход W_Call after offers -> A_Cancelled 0.8186), и медиана последнего интервала перед отменой; широкое 'любой звонок до отмены' 0.9895 — справочный фон, не находка",
+    "direction": {
+      "median_last_interval_h": "lower_is_better",
+      "share": "lower_is_better"
+    },
+    "median_last_interval_h": 640.9287613888889,
+    "sensitivity_wide_is_reference": true,
+    "sensitivity_wide_note": "широкое 'был любой звонок до отмены' 0.9895 — фон: W_Call есть в 99.53% кейсов (31362/31509); в UI только справочно, рядом со строгим 0.8186 не ставить как равнозначную метрику",
+    "sensitivity_wide_share": 0.9894545105934235,
+    "share": 0.8186175822068833,
+    "target": {
+      "median_last_interval_h": 504,
+      "share": 0.8
+    },
+    "threshold_source": "assumed",
+    "threshold_status": "not_agreed_with_process_owner",
+    "warning": {
+      "median_last_interval_h": 600,
+      "share": 0.85
+    }
+  },
+  "flow_efficiency": {
+    "action": "сократить переключения и ожидание, проверить передачу работы",
+    "definition": "p50 active_s / lead_decision_s по нецензурированным кейсам",
+    "direction": "higher_is_better",
+    "p50": 0.0010877930240688182,
+    "target": 0.002,
+    "threshold_source": "assumed",
+    "threshold_status": "not_agreed_with_process_owner",
+    "warning": 0.001
+  },
+  "lead_decision": {
+    "action": "разобрать ожидание клиента и правило follow-up; для хвоста — раннее закрытие",
+    "definition": "p50/p95 lead_decision по нецензурированным кейсам",
+    "direction": "lower_is_better",
+    "p50_h": 457.62436194444444,
+    "p95_h": 1013.7290759722223,
+    "target": {
+      "p50_h": 432,
+      "p95_h": 960
+    },
+    "threshold_source": "assumed",
+    "threshold_status": "not_agreed_with_process_owner",
+    "warning": {
+      "p50_h": 480,
+      "p95_h": 1080
+    }
+  },
+  "selected_conversion": {
+    "action": "проверить мультиоффер и качество оффера; Accepted не смешивать",
+    "definition": "доля кейсов, где хотя бы один оффер Selected == True",
+    "direction": "higher_is_better",
+    "target": 0.7,
+    "threshold_source": "assumed",
+    "threshold_status": "not_agreed_with_process_owner",
+    "value": 0.6908502332666857,
+    "warning": 0.65
+  },
+  "wait_split": {
+    "action": "SLA/follow-up и напоминания; не складывать с очередью по экземплярам",
+    "definition": "медианные доли wait_client_call (нижняя граница ожидания клиента) и wait_employee (артефакт ~0, не трактовать) в lead_decision по интервальной декомпозиции плюс отдельная перекрывающаяся мера очереди sum(queue_s), медиана 1.61 ч",
+    "direction": {
+      "wait_client_share": "lower_is_better",
+      "wait_employee_share": "lower_is_better"
+    },
+    "queue_sum_median_h": 1.613064722222222,
+    "threshold_source": "assumed",
+    "threshold_status": "not_agreed_with_process_owner",
+    "ui_prohibition": "запрещено формулировать «ожидание сотрудника отсутствует»; корректно: «интервальная доля wait_employee близка к нулю, потому что schedule перекрывается маркером; очередь измеряется отдельно по экземплярам»",
+    "wait_client_call_share": 0.7123342782351839,
+    "wait_employee_share": 6.756237885752129e-09
+  }
+}

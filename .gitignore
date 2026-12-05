@@ -13,6 +13,8 @@ __pycache__/
 .idea/
 
 # Data
+ProcessAnalysis/data/
+ProcessAnalysis/HW3_ProcessMining/artifacts/events.parquet
+ProcessAnalysis/HW3_ProcessMining/artifacts/silver/
 *.csv
-*.parquet
 *.xes
