@@ -157,7 +157,7 @@ def main() -> None:
     fig_nw = ui.style_fig(fig_nw, height=340)
     fig_nw.update_layout(margin=dict(t=96), legend=dict(orientation="v", yanchor="bottom", y=1.0, xanchor="center", x=0.5))
     fig_nw.update_layout(
-        title=f"Нерабочее окно Пн–Пт 08–18 (Амстердам): {m['nonwork_share'] * 100:.2f}% вне окна"
+        title=f"Нерабочее окно Пн–Пт 08–18: {m['nonwork_share'] * 100:.2f}% вне окна"
     )
 
     # 3. Call cycle + Heatmap
@@ -171,8 +171,9 @@ def main() -> None:
         )
     )
     fig_fu = ui.style_fig(fig_fu, height=340, legend_top=False)
+    fig_fu.update_layout(margin=dict(t=64))
     fig_fu.update_layout(
-        title=f"Follow-up после оффера ({m['followup_on_rule_share'] * 100:.2f}% попаданий в таймер +4 дня)",
+        title=f"Follow-up после оффера<br>({m['followup_on_rule_share'] * 100:.2f}% попаданий в таймер +4 дня)",
         xaxis_title="Доля от кейсов с O_Sent*, %",
     )
     fig_fu.update_yaxes(autorange="reversed")
@@ -208,7 +209,7 @@ def main() -> None:
         legend_top=False,
     )
     fig_hm.update_layout(
-        title="Матрица медианных времён переходов (топ-12 активностей, n ≥ 30)"
+        title="Матрица медианных времён переходов<br>(топ-12 активностей, n ≥ 30)"
     )
     fig_hm.update_xaxes(tickangle=-35)
     fig_hm.update_yaxes(autorange="reversed")
@@ -224,8 +225,9 @@ def main() -> None:
         )
     )
     fig_par = ui.style_fig(fig_par, height=330, legend_top=False)
+    fig_par.update_layout(margin=dict(t=64))
     fig_par.update_layout(
-        title=f"Кривая Парето ({ui.fmt_int(m['n_variants'])} вариантов; топ-20 = {m['variants_top20_share'] * 100:.1f}%)",
+        title=f"Кривая Парето<br>({ui.fmt_int(m['n_variants'])} вариантов; топ-20 = {m['variants_top20_share'] * 100:.1f}%)",
         xaxis={"title": "Ранг варианта (лог-шкала)", "type": "log"},
         yaxis={"title": "Накопленная доля кейсов, %"},
     )
@@ -267,8 +269,12 @@ def main() -> None:
         )
     )
     fig_ho = ui.style_fig(fig_ho, height=320, legend_top=False)
+    fig_ho.update_layout(margin=dict(t=64, b=70))
+    fig_ho.update_xaxes(tickangle=0, tickmode="array", tickvals=ho["label"],
+        ticktext=["E1: по сегментам<br>(start/resume, без User_1)",
+                  "Контрпример: наивно<br>по соседним событиям"])
     fig_ho.update_layout(
-        title="Передача работы E1 по сегментам (72.6%) vs наивный счёт по событиям (18.2%)",
+        title="Передача работы E1 по сегментам (72.6%)<br>vs наивный счёт по событиям (18.2%)",
         yaxis_title="%",
     )
 
@@ -287,8 +293,9 @@ def main() -> None:
         )
     )
     fig_we = ui.style_fig(fig_we, height=340, legend_top=False)
+    fig_we.update_layout(margin=dict(t=64))
     fig_we.update_layout(
-        title="Топ-12 сотрудников (≥5 000 соб.) по доле работы в выходные Сб–Вс",
+        title="Топ-12 сотрудников (≥5 000 соб.)<br>по доле работы в выходные Сб–Вс",
         xaxis_title="%",
     )
     fig_we.update_yaxes(autorange="reversed")
@@ -574,7 +581,6 @@ def main() -> None:
       <h2>7. Карта операционных потерь TIMWOOD</h2>
       {fig_div(fig_wm)}
       {df_html(wm_disp)}
-      <div class="caveat">Проверка воспроизводимости: {esc(d["verification"])}</div>
     </section>
   </div>
 </main>
