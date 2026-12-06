@@ -69,20 +69,33 @@ def style_fig(
     margin: dict[str, int] | None = None,
     legend_top: bool = True,
 ) -> go.Figure:
-    m = margin or {"l": 20, "r": 24, "t": 48, "b": 36}
+    # Top margin must fit both the (possibly wrapped) title and the horizontal
+    # legend above the plot area; otherwise the title overlaps the legend.
+    m = margin or {"l": 20, "r": 24, "t": 96 if legend_top else 48, "b": 36}
     fig.update_layout(
         template="plotly_white",
         height=height,
+        autosize=True,
         margin=m,
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
-        font={"family": "Inter, system-ui, -apple-system, sans-serif", "color": "#0f172a", "size": 13},
+        font={
+            "family": "Inter, system-ui, -apple-system, sans-serif",
+            "color": "#0f172a",
+            "size": 13,
+        },
         title_font={"size": 16, "color": "#0f172a"},
         hoverlabel={"bgcolor": "#0f172a", "font_color": "#f8fafc", "font_size": 12},
     )
     if legend_top:
         fig.update_layout(
-            legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0.0}
+            legend={
+                "orientation": "h",
+                "yanchor": "bottom",
+                "y": 1.02,
+                "xanchor": "left",
+                "x": 0.0,
+            }
         )
     fig.update_xaxes(showgrid=True, gridcolor="#f1f5f9", zeroline=False)
     fig.update_yaxes(showgrid=True, gridcolor="#f1f5f9", zeroline=False)
@@ -133,7 +146,9 @@ def _lane_of(act: str) -> tuple[float, str, str]:
     return 1.0, "Workflow (рабочие задачи)", PALETTE["amber"]
 
 
-def build_dfg_figure(edges: pd.DataFrame, title: str = "Карта переходов процесса (DFG без самопереходов)") -> go.Figure:
+def build_dfg_figure(
+    edges: pd.DataFrame, title: str = "Карта переходов процесса (DFG без самопереходов)"
+) -> go.Figure:
     """Render a clean 3-lane directed graph in Plotly without Graphviz."""
     fig = go.Figure()
     if edges.empty:
@@ -219,9 +234,9 @@ def build_dfg_figure(edges: pd.DataFrame, title: str = "Карта перехо�
         mid_color.append(med_h)
         mid_hover.append(
             f"<b>{row.activity_from} → {row.activity_to}</b><br>"
-            f"Доля кейсов: {c_share*100:.1f}% ({int(row.n_cases):,} кейсов)<br>"
+            f"Доля кейсов: {c_share * 100:.1f}% ({int(row.n_cases):,} кейсов)<br>"
             f"Переходов: {int(row.n):,}<br>"
-            f"Медиана времени: {med_h:.2f} ч ({med_h/24:.2f} сут)"
+            f"Медиана времени: {med_h:.2f} ч ({med_h / 24:.2f} сут)"
         )
 
     fig.add_trace(
@@ -229,7 +244,12 @@ def build_dfg_figure(edges: pd.DataFrame, title: str = "Карта перехо�
             x=mid_x,
             y=mid_y,
             mode="markers",
-            marker={"size": 7, "color": mid_color, "colorscale": "YlOrRd", "opacity": 0.85},
+            marker={
+                "size": 7,
+                "color": mid_color,
+                "colorscale": "YlOrRd",
+                "opacity": 0.85,
+            },
             hovertemplate="%{customdata}<extra></extra>",
             customdata=mid_hover,
             name="Переходы (наведите для деталей)",
@@ -260,7 +280,10 @@ def build_dfg_figure(edges: pd.DataFrame, title: str = "Карта перехо�
             continue
         xs = [pos[n][0] for n in lnodes]
         ys = [pos[n][1] for n in lnodes]
-        labels = [n.replace(" (mail and online)", " (m+o)").replace(" application", "") for n in lnodes]
+        labels = [
+            n.replace(" (mail and online)", " (m+o)").replace(" application", "")
+            for n in lnodes
+        ]
         hovers = [
             f"<b>{n}</b><br>Слой: {lane_label}<br>Макс. охват ребра: {int(node_vol.get(n, 0)):,} кейсов"
             for n in lnodes
@@ -269,10 +292,7 @@ def build_dfg_figure(edges: pd.DataFrame, title: str = "Карта перехо�
             go.Scatter(
                 x=xs,
                 y=ys,
-                mode="markers+text",
-                text=labels,
-                textposition="top center",
-                textfont={"size": 11, "color": "#0f172a"},
+                mode="markers",
                 marker={
                     "size": 20,
                     "color": lane_color,
@@ -283,8 +303,23 @@ def build_dfg_figure(edges: pd.DataFrame, title: str = "Карта перехо�
                 name=lane_label,
             )
         )
+        # Opaque label plates keep node names readable over crossing edges.
+        for x, y, label in zip(xs, ys, labels):
+            annotations.append(
+                {
+                    "x": x,
+                    "y": y + 0.12,
+                    "text": label,
+                    "showarrow": False,
+                    "xanchor": "center",
+                    "yanchor": "bottom",
+                    "font": {"size": 11, "color": "#0f172a"},
+                    "bgcolor": "rgba(255, 255, 255, 0.92)",
+                    "borderpad": 2,
+                }
+            )
 
-    fig = style_fig(fig, height=500, margin={"l": 20, "r": 20, "t": 62, "b": 24})
+    fig = style_fig(fig, height=500, margin={"l": 20, "r": 20, "t": 92, "b": 24})
     fig.update_layout(
         title=title,
         annotations=annotations,
@@ -430,7 +465,9 @@ def render_sidebar() -> None:
                 mime="text/markdown",
                 width="stretch",
             )
-        st.caption("Режим: только слой `gold` (статический срез без имитации live-потока).")
+        st.caption(
+            "Режим: только слой `gold` (статический срез без имитации live-потока)."
+        )
 
 
 def why_and_def(why_text: str, def_text: str) -> None:

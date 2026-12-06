@@ -31,7 +31,10 @@ def load_json(name: str) -> dict:
 
 def fig_div(fig: go.Figure) -> str:
     return fig.to_html(
-        include_plotlyjs=False, full_html=False, config={"displayModeBar": False}
+        include_plotlyjs=False,
+        full_html=False,
+        config={"displayModeBar": False, "responsive": True},
+        default_width="100%",
     )
 
 
@@ -135,6 +138,7 @@ def main() -> None:
         ]
     )
     fig_ts = ui.style_fig(fig_ts, height=360)
+    fig_ts.update_layout(margin=dict(t=96), legend=dict(orientation="v", yanchor="bottom", y=1.0, xanchor="center", x=0.5))
     fig_ts.update_layout(
         barmode="group",
         title="Интервальная декомпозиция lead_decision",
@@ -151,6 +155,7 @@ def main() -> None:
         )
     )
     fig_nw = ui.style_fig(fig_nw, height=340)
+    fig_nw.update_layout(margin=dict(t=96), legend=dict(orientation="v", yanchor="bottom", y=1.0, xanchor="center", x=0.5))
     fig_nw.update_layout(
         title=f"Нерабочее окно Пн–Пт 08–18 (Амстердам): {m['nonwork_share'] * 100:.2f}% вне окна"
     )
@@ -199,7 +204,7 @@ def main() -> None:
     fig_hm = ui.style_fig(
         fig_hm,
         height=430,
-        margin={"l": 10, "r": 10, "t": 46, "b": 85},
+        margin={"l": 10, "r": 10, "t": 72, "b": 85},
         legend_top=False,
     )
     fig_hm.update_layout(
@@ -440,24 +445,36 @@ def main() -> None:
         box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
     h2 { margin-top: 0; color: #0f2942; font-size: 1.32rem; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.45rem; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 1.2rem; align-items: start; }
+    .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.2rem;
+        align-items: start;
+        overflow-wrap: anywhere;
+    }
+    .grid-2 > div { min-width: 0; }
+    @media (max-width: 980px) {
+        .grid-2 { grid-template-columns: 1fr; }
+    }
+    .grid-1 { display: grid; grid-template-columns: 1fr; gap: 1.2rem; }
     .callout {
         background: #eff6ff; border-left: 4px solid #1d4ed8; padding: 0.75rem 1rem;
         border-radius: 0 8px 8px 0; margin: 0.75rem 0; font-size: 0.92rem;
     }
     .caveat {
         background: #fffbeb; border-left: 4px solid #d97706; padding: 0.75rem 1rem;
-        border-radius: 0 8px 8px 0; margin-top: 0.85rem; font-size: 0.88rem; color: #78350f;
+        border-radius: 0 8px 8px 0; margin: 1.15rem 0 1.25rem 0; font-size: 0.88rem; color: #78350f;
     }
     table.data-table {
-        width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-size: 0.86rem;
+        width: 100%; border-collapse: collapse; margin: 0.75rem 0 1.15rem 0; font-size: 0.86rem;
     }
     table.data-table th {
         background: #f1f5f9; color: #334155; text-align: left; padding: 0.55rem 0.7rem;
-        border-bottom: 2px solid #cbd5e1;
+        border-bottom: 2px solid #cbd5e1; overflow-wrap: anywhere;
     }
     table.data-table td {
         padding: 0.5rem 0.7rem; border-bottom: 1px solid #e2e8f0; vertical-align: top;
+        overflow-wrap: anywhere;
     }
     """
 
@@ -495,7 +512,7 @@ def main() -> None:
       <h2>1. Протокол решения и пять KPI процесса</h2>
       <div class="callout"><b>Главная находка:</b> {esc(d["finding"])}<br><br><b>Предлагаемое изменение:</b> {esc(d["proposed_change"])}</div>
       {df_html(kpi_table)}
-      <div class="grid-2">
+      <div class="grid-1">
         <div>{fig_div(fig_scen)}</div>
         <div>
           <h3>Сценарная оценка и допущения</h3>
