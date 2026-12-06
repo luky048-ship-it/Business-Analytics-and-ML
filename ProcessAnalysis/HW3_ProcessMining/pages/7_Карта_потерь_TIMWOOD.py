@@ -15,10 +15,13 @@ if str(BASE) not in sys.path:
 
 import ui  # noqa: E402
 
+
 def _dash_fix(fig):
     """Унификация: легенда ниже оси, безопасные поля, читаемые подписи."""
     lay = fig.layout
-    legend_tr = [t for t in fig.data if t.type != "heatmap" and t.showlegend is not False]
+    legend_tr = [
+        t for t in fig.data if t.type != "heatmap" and t.showlegend is not False
+    ]
     has_legend = len(legend_tr) > 1 or any(bool(t.showlegend) for t in fig.data)
     height = lay.height or 400
     mt = lay.margin.t if lay.margin.t is not None else 80
@@ -55,11 +58,12 @@ def _dash_fix(fig):
             if cur:
                 lines.append(cur)
             wrapped.append("<br>".join(lines[:3]))
-        fig.update_yaxes(
-            tickvals=labels, ticktext=wrapped, tickfont=dict(size=10)
-        )
+        fig.update_yaxes(tickvals=labels, ticktext=wrapped, tickfont=dict(size=10))
     for tr_ in fig.data:
-        if getattr(tr_, "type", "") == "bar" and getattr(tr_, "textposition", "") == "outside":
+        if (
+            getattr(tr_, "type", "") == "bar"
+            and getattr(tr_, "textposition", "") == "outside"
+        ):
             src = tr_.x if horiz else tr_.y
             vals = []
             if src is not None:
@@ -83,6 +87,7 @@ def _dash_fix(fig):
     fig.update_layout(margin=dict(b=mb), title_font_size=13)
     return fig
 
+
 ui.setup_page(
     "7. Карта операционных потерь TIMWOOD (Muda / Mura / Muri)",
     "TIMWOOD используется как проверочная карта покрытия диагностики, а не как искусственная структура дашборда",
@@ -92,16 +97,13 @@ m = ui.load_json("metrics.json")
 wm = ui.load_parquet("waste_map.parquet")
 
 ui.why_and_def(
-    "Карта потерь отвечает руководителю на вопрос полноты аудита: какие категории потерь измерены "
-    "из журнала событий напрямую, где найдена главная точка рычага, а какие потери по цифровому следу измерить нельзя.",
-    "Напротив каждого из 8 видов потерь Muda (TIMWOODS) зафиксирована конкретная метрика из gold с единицей измерения "
-    "и ограничением интерпретации — либо честный статус «Нет данных в журнале» с объяснением причины.",
+    "**Зачем эта страница:** проверить, какие виды потерь можно увидеть в журнале, а для каких данных не хватает.",
+    "**Как читать:** диаграмма сравнивает только показатели-доли. Время и число сотрудников показаны отдельно, "
+    "поскольку у них другие единицы измерения. В таблице для каждой категории указаны расчёт, источник и ограничение вывода.",
 )
 
 # ---- Section 1: Comparable Share Metrics (0-100%) + Physical Scale Cards ----
-st.subheader(
-    "1. Относительные индикаторы потерь (в единой шкале долей 0–100%) и физические меры масштаба"
-)
+st.subheader("1. Что можно сравнить по доле, а что показано в своих единицах")
 share_wm = wm[wm["is_share"]].sort_values("value", ascending=False).copy()
 
 w_col1, w_col2 = st.columns([1.25, 1.0], gap="large")
@@ -151,9 +153,9 @@ with w_col2:
         delta_color="off",
     )
     st.caption(
-    "Transport и прочие виды потерь, не измеримые по цифровому следу, зафиксированы "
-    "в матрице покрытия ниже со статусом «Нет данных в логе» и объяснением причины."
-)
+        "Transport и прочие виды потерь, не измеримые по цифровому следу, зафиксированы "
+        "в матрице покрытия ниже со статусом «Нет данных в логе» и объяснением причины."
+    )
 
 st.divider()
 

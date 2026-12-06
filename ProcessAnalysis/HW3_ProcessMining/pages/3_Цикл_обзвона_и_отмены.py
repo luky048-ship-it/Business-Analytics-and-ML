@@ -15,10 +15,13 @@ if str(BASE) not in sys.path:
 
 import ui  # noqa: E402
 
+
 def _dash_fix(fig):
     """Унификация: легенда ниже подписи оси X, безопасные поля, шрифт заголовка."""
     lay = fig.layout
-    legend_tr = [t for t in fig.data if t.type != "heatmap" and t.showlegend is not False]
+    legend_tr = [
+        t for t in fig.data if t.type != "heatmap" and t.showlegend is not False
+    ]
     has_legend = len(legend_tr) > 1 or any(bool(t.showlegend) for t in fig.data)
     height = lay.height or 400
     mt = lay.margin.t if lay.margin.t is not None else 80
@@ -55,11 +58,12 @@ def _dash_fix(fig):
             if cur:
                 lines.append(cur)
             wrapped.append("<br>".join(lines[:3]))
-        fig.update_yaxes(
-            tickvals=labels, ticktext=wrapped, tickfont=dict(size=10)
-        )
+        fig.update_yaxes(tickvals=labels, ticktext=wrapped, tickfont=dict(size=10))
     for tr_ in fig.data:
-        if getattr(tr_, "type", "") == "bar" and getattr(tr_, "textposition", "") == "outside":
+        if (
+            getattr(tr_, "type", "") == "bar"
+            and getattr(tr_, "textposition", "") == "outside"
+        ):
             src = tr_.x if horiz else tr_.y
             vals = []
             if src is not None:
@@ -83,6 +87,7 @@ def _dash_fix(fig):
     fig.update_layout(margin=dict(b=mb), title_font_size=13)
     return fig
 
+
 ui.setup_page(
     "3. Цикл обзвона и отмены",
     "Диагностика этапа после выставления оффера: воронка, таймер +4 дня, молчание перед отменой, матрица переходов и разбор отдельных заявок",
@@ -95,12 +100,10 @@ rw = ui.load_parquet("rework.parquet")
 sample = ui.load_parquet("case_sample.parquet")
 
 ui.why_and_def(
-    "Это центральная страница управленческого решения: здесь проверяется, почему после отправки оффера "
-    "заявка живёт неделями и как устроен переход в отмену A_Cancelled. "
-    "Клетки карты потерь TIMWOOD: Waiting, Inventory (WIP), Defects.",
-    "Первичный start у W_Call after offers создаётся автоматически при отправке оффера; реальный повторный "
-    "контакт (follow-up) — второе активное событие (start/resume) после первого O_Sent*. "
-    "Строгая отмена после обзвона — прямой переход соседних событий W_Call after offers → A_Cancelled.",
+    "**Что узнаем:** что происходит после предложения банка — когда связываются с клиентом повторно и как часто заявка затем отменяется.",
+    "**Как читать:** первое событие звонка обычно запускается автоматически вместе с отправкой предложения. "
+    "Повторным контактом считаем следующий звонок. «Отмена после звонка» означает, что последняя запись перед отменой — звонок; "
+    "это связь в журнале, а не доказательство, что звонок вызвал отмену.",
 )
 
 # ---- Section 1: Process Funnel & Outcomes ----
@@ -189,8 +192,10 @@ with f_col2:
 st.divider()
 
 # ---- Section 2: Follow-up Timer (+4 days) & No-followup Basket ----
-st.subheader(
-    "2. Повторный контакт после оффера: системный таймер «+4 дня», а не человеческий SLA"
+st.subheader("2. Когда происходит повторный звонок после предложения банка")
+st.caption(
+    "По журналу видно, что повторный звонок чаще всего приходится примерно на четвёртый день. "
+    "Это описание наблюдаемого расписания, а не согласованный норматив времени ответа."
 )
 fu = cc[cc["aspect"] == "followup"].copy()
 nofu = cc[cc["aspect"] == "no_followup_outcomes"].copy()
@@ -220,14 +225,14 @@ with t_col1:
     )
     fig_fu = ui.style_fig(
         fig_fu,
-        height=360,
+        height=390,
         margin={"l": 10, "r": 125, "t": 50, "b": 28},
         legend_top=False,
     )
     fig_fu.update_layout(
         title=(
-            f"Все {ui.fmt_int(m['sent_cases'])} кейсов с O_Sent*:<br>среди {ui.fmt_int(m['followup_n'])} с follow-up "
-            f"в правило +4 дн. попадает {m['followup_on_rule_share'] * 100:.2f}%"
+            f"Из заявок с отправленным предложением повторный звонок есть в {ui.fmt_int(m['followup_n'])} случаях;<br>"
+            f"на четвёртый день он приходится в {m['followup_on_rule_share'] * 100:.1f}% этих случаев"
         ),
         xaxis_title="Доля от кейсов с отправленным оффером, %",
         xaxis_range=[0, fu["share"].max() * 138.0],
@@ -259,40 +264,40 @@ with t_col2:
 st.divider()
 
 # ---- Section 3: Sojourn vs Active Time & Last Interval before Cancel ----
-st.subheader("3. Sojourn против активной работы и тишина перед отменой")
+st.subheader("3. Сколько времени занимает работа над звонками и сколько заявка ждёт")
 s_col1, s_col2 = st.columns([1.1, 1.1], gap="large")
 
 with s_col1:
     w_ca_row = rw[rw["activity"] == "W_Call after offers"].iloc[0]
     compare_bars = pd.DataFrame(
-    [
-        {
-            "Мера (W_Call after offers)": f"[Экз., n={ui.fmt_int(w_ca_row['n_instances'])}] Активная работа (p50 = {m['call_after_active_p50_min']:.1f} мин)",
-            "Часы": m["call_after_active_p50_min"] / 60.0,
-            "Цвет": ui.PALETTE["green"],
-        },
-        {
-            "Мера (W_Call after offers)": f"[Экз., n={ui.fmt_int(w_ca_row['n_instances'])}] Span экземпляра",
-            "Часы": m["sojourn_instance_call_after_p50_h"],
-            "Цвет": ui.PALETTE["sky"],
-        },
-        {
-            "Мера (W_Call after offers)": f"[Заявки, n={ui.fmt_int(m['sojourn_case_call_after_n'])}] Sojourn W_Call after offers",
-            "Часы": m["sojourn_case_call_after_p50_h"],
-            "Цвет": ui.PALETTE["blue"],
-        },
-        {
-            "Мера (W_Call after offers)": f"[Отмены, n={ui.fmt_int(m['cancel_after_call_cases'])}] Полный sojourn W_Call after offers",
-            "Часы": m["sojourn_cancelled_after_call_p50_h"],
-            "Цвет": ui.PALETTE["red"],
-        },
-        {
-            "Мера (W_Call after offers)": f"[Отмены, n={ui.fmt_int(m['cancel_after_call_cases'])}] из него: тишина перед A_Cancelled",
-            "Часы": m["cancel_after_call_median_h"],
-            "Цвет": ui.PALETTE["amber"],
-        },
-    ]
-)
+        [
+            {
+                "Мера (W_Call after offers)": f"[Экз., n={ui.fmt_int(w_ca_row['n_instances'])}] Активная работа (p50 = {m['call_after_active_p50_min']:.1f} мин)",
+                "Часы": m["call_after_active_p50_min"] / 60.0,
+                "Цвет": ui.PALETTE["green"],
+            },
+            {
+                "Мера (W_Call after offers)": f"[Экз., n={ui.fmt_int(w_ca_row['n_instances'])}] Span экземпляра",
+                "Часы": m["sojourn_instance_call_after_p50_h"],
+                "Цвет": ui.PALETTE["sky"],
+            },
+            {
+                "Мера (W_Call after offers)": f"[Заявки, n={ui.fmt_int(m['sojourn_case_call_after_n'])}] Sojourn W_Call after offers",
+                "Часы": m["sojourn_case_call_after_p50_h"],
+                "Цвет": ui.PALETTE["blue"],
+            },
+            {
+                "Мера (W_Call after offers)": f"[Отмены, n={ui.fmt_int(m['cancel_after_call_cases'])}] Полный sojourn W_Call after offers",
+                "Часы": m["sojourn_cancelled_after_call_p50_h"],
+                "Цвет": ui.PALETTE["red"],
+            },
+            {
+                "Мера (W_Call after offers)": f"[Отмены, n={ui.fmt_int(m['cancel_after_call_cases'])}] из него: тишина перед A_Cancelled",
+                "Часы": m["cancel_after_call_median_h"],
+                "Цвет": ui.PALETTE["amber"],
+            },
+        ]
+    )
     fig_soj = go.Figure(
         go.Bar(
             y=compare_bars["Мера (W_Call after offers)"],
@@ -347,17 +352,16 @@ with s_col2:
     st.plotly_chart(_dash_fix(fig_ci), width="stretch")
 
 st.caption(
-    f"Примечание о знаменателях: {m['cancel_after_call_median_h']:.1f} ч — только финальный интервал тишины на "
-    f"{ui.fmt_int(m['cancel_after_call_cases'])} отменах; полный sojourn на той же выборке равен "
-    f"{m['sojourn_cancelled_after_call_p50_h']:.1f} ч ({m['sojourn_cancelled_after_call_p50_h'] / 24:.1f} сут). "
-    f"Сравнивать эти значения с {m['sojourn_case_call_after_p50_h']:.1f} ч (sojourn по всем "
-    f"{ui.fmt_int(m['sojourn_case_call_after_n'])} заявкам с обзвоном) нельзя: выборки разные."
+    f"**Как читать:** активная работа — время, когда сотрудник действительно выполнял задание; длительность задания включает паузы; "
+    f"время в заявке показывает весь период от первого до последнего события звонка. У отменённых заявок полная длительность звонкового этапа — "
+    f"{m['sojourn_cancelled_after_call_p50_h'] / 24:.1f} суток, из них {m['cancel_after_call_median_h'] / 24:.1f} суток — тишина перед отменой. "
+    "Сравнение с другими строками нужно делать осторожно: часть показателей рассчитана на разных группах заявок."
 )
 
 st.divider()
 
 # ---- Section 4: Transition Time Matrix (Heatmap) ----
-st.subheader("4. Матрица переходных времён (медиана часов между соседними событиями)")
+st.subheader("4. Сколько обычно проходит времени между шагами заявки")
 top_acts = (
     tr.groupby("activity_from")["n"]
     .sum()
@@ -398,7 +402,9 @@ with m_col1:
         margin={"l": 10, "r": 10, "t": 46, "b": 90},
         legend_top=False,
     )
-    fig_hm.update_layout(title="Топ-12 активностей по объёму (пары с n < 30 скрыты)")
+    fig_hm.update_layout(
+        title="Сколько проходит между частыми шагами заявки (малые группы скрыты)"
+    )
     fig_hm.update_xaxes(tickangle=-35)
     fig_hm.update_yaxes(autorange="reversed")
     st.plotly_chart(_dash_fix(fig_hm), width="stretch")
@@ -436,7 +442,11 @@ st.divider()
 
 # ---- Section 5: Single Case Timeline ----
 st.subheader(
-    f"5. Интерактивный таймлайн одной заявки (сэмпл {ui.fmt_int(m['case_sample_cases'])} кейсов + 5 эталонных)"
+    f"5. Посмотреть историю отдельной заявки (случайная выборка и 5 показательных примеров)"
+)
+st.caption(
+    "Выберите пример из списка. По горизонтали — время от первого события заявки; каждая точка — запись в журнале. "
+    "Цвет показывает тип записи: заявка, рабочее задание или предложение. Наведите курсор, чтобы увидеть точное время и исполнителя."
 )
 case_summary = (
     sample.groupby("case_id", sort=False)
@@ -465,7 +475,7 @@ label_map = {
 }
 
 selected_cid = st.selectbox(
-    "Выберите заявку (в начале списка — 5 эталонных кейсов из VERIFY.md):",
+    "Выберите заявку для примера:",
     options=case_summary["case_id"].tolist(),
     format_func=lambda cid: label_map[cid],
 )

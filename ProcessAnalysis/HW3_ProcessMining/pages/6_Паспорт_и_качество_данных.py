@@ -58,11 +58,12 @@ def _dash_fix(fig):
             if cur:
                 lines.append(cur)
             wrapped.append("<br>".join(lines[:3]))
-        fig.update_yaxes(
-            tickvals=labels, ticktext=wrapped, tickfont=dict(size=10)
-        )
+        fig.update_yaxes(tickvals=labels, ticktext=wrapped, tickfont=dict(size=10))
     for tr_ in fig.data:
-        if getattr(tr_, "type", "") == "bar" and getattr(tr_, "textposition", "") == "outside":
+        if (
+            getattr(tr_, "type", "") == "bar"
+            and getattr(tr_, "textposition", "") == "outside"
+        ):
             src = tr_.x if horiz else tr_.y
             vals = []
             if src is not None:
@@ -96,14 +97,15 @@ m = ui.load_json("metrics.json")
 qp = ui.load_parquet("quality.parquet")
 
 ui.why_and_def(
-    "Любое управленческое решение обесценивается, если числа искажены цензурой, дублями или неверным чтением типов данных. "
-    "Раздел фиксирует гигиену данных для всех расчётов дашборда.",
-    "Входной слой bronze (artifacts/events.parquet) проверяется 14 жёсткими assert-условиями при каждом запуске пайплайна. "
-    "Цензурированный кейс — заявка без события из terminal_states (A_Pending, A_Cancelled, A_Denied).",
+    f"Входной журнал содержит {ui.fmt_int(m['n_events'])} событий по {ui.fmt_int(m['n_cases'])} заявкам. "
+    "Здесь объясняются случаи, по которым к концу наблюдения не появилось итоговое решение.",
+    "**Цензурированная заявка** — не отменённая заявка, а незавершённая к концу наблюдения: в журнале нет одобрения, "
+    "отмены или отказа. Её фактическое время до решения неизвестно, поэтому такие заявки не включаются в расчёт времени до решения; "
+    "мы показываем отдельно, сколько времени они наблюдались в журнале.",
 )
 
 # ---- Section 1: Dataset Passport & 3 Layers ----
-st.subheader("1. Паспорт входного журнала и трёхслойная архитектура лога")
+st.subheader("1. Что содержится в журнале заявок")
 p1, p2, p3, p4 = st.columns(4)
 p1.metric(
     "Объём журнала",
@@ -165,29 +167,35 @@ with l_col1:
     )
     fig_lay = ui.style_fig(fig_lay, height=320, legend_top=False)
     fig_lay.update_layout(
-        title="Три непересекающихся слоя событий журнала",
+        title="Какие типы записей входят в журнал",
         yaxis_title="Доля событий журнала, %",
         yaxis_range=[0, 78],
     )
     st.plotly_chart(_dash_fix(fig_lay), width="stretch")
 
 with l_col2:
-    st.markdown("#### Правила работы со слоями данных")
-    st.markdown(
-        f"- **Экземпляры задач (`instances.parquet`)** строятся **только** по слою `Workflow` ({ui.fmt_int(m['origin_workflow_events'])} событий → "
-        f"{ui.fmt_int(m['n_instances'])} экземпляров по `schedule`). События `Application` и `Offer` — мгновенные статусные маркеры.\n"
-        f"- **Атрибуты оффера** (`OfferedAmount`, `Selected`, `Accepted`, `CreditScore` и др.) заполнены ровно на "
-        f"**{ui.fmt_int(m['n_offers'])}** строках `O_Create Offer` (3.58% журнала) — остальные 96.4% пустых ячеек являются нормой схемы, а не дефектом.\n"
-        f"- **Хвост после решения:** в **{m['tail_cases_share'] * 100:.2f}%** кейсов после первого терминального события записаны закрывающие маркеры "
-        f"(медиана **{m['tail_events_p50']:.0f}** события, всего {ui.fmt_int(m['tail_events_n'])} строк), но **p95 длительности этого хвоста = {m['tail_duration_p95_h']:.1f} ч** "
-        f"(дольше 24 ч только у **{m['tail_gt24h_cases']}** заявок) — решение записывается одним транзакционным пакетом."
-    )
+    st.markdown("#### Что важно знать о данных")
+    with st.expander("Методическая справка: как журнал превращается в показатели"):
+        st.markdown(
+            f"- В журнале **{ui.fmt_int(m['origin_workflow_events'])} записей о работе сотрудников** объединены в "
+            f"**{ui.fmt_int(m['n_instances'])} рабочих заданий**. Маркеры заявки и предложения показывают смену статуса, "
+            "но сами по себе не являются рабочим заданием.\n"
+            f"- Суммы и результат предложения записаны в строке его создания: это **{ui.fmt_int(m['n_offers'])} строк**. "
+            "Пустые поля у остальных событий ожидаемы: к ним эти сведения не относятся.\n"
+            f"- После решения встречаются дополнительные технические записи закрытия: в **{m['tail_cases_share'] * 100:.2f}%** заявок, "
+            f"медианно **{m['tail_events_p50']:.0f} записи**. Они обычно появляются сразу; p95 задержки составляет "
+            f"**{m['tail_duration_p95_h']:.1f} часа**. Эти записи не меняют исход или время до решения."
+        )
 
 st.divider()
 
 # ---- Section 2: Censorship in Hours & Days ----
 st.subheader(
-    f"2. Правая цензура: {m['censored']} незавершённых заявок ({m['censored_share'] * 100:.2f}% пула) — сверка часов и суток"
+    f"2. Заявки без итогового решения к концу наблюдения ({m['censored']} случаев)"
+)
+st.caption(
+    "В анализе такие заявки называют цензурированными: мы знаем, сколько они уже длились к концу журнала, "
+    "но не знаем, чем и когда они завершились. Поэтому их длительность — нижняя граница, а не полное время обработки."
 )
 c_col1, c_col2 = st.columns([1.1, 1.1], gap="large")
 
@@ -260,7 +268,11 @@ with c_col2:
 st.divider()
 
 # ---- Section 3: Full Data Quality Audit Table ----
-st.subheader("3. Реестр проверок качества данных и методологических исключений")
+st.subheader("3. Проверки данных и важные оговорки")
+st.caption(
+    "Ниже собраны особенности журнала, которые могут повлиять на интерпретацию результатов. "
+    "Статус «особенность» не обязательно означает ошибку: рядом указано, как она учтена."
+)
 qp_disp = qp[["category", "title", "status", "note", "impact_ru"]].rename(
     columns={
         "category": "Категория",

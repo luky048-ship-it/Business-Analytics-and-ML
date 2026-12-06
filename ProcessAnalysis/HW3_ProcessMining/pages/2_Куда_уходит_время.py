@@ -15,10 +15,13 @@ if str(BASE) not in sys.path:
 
 import ui  # noqa: E402
 
+
 def _dash_fix(fig):
     """Унификация: легенда ниже оси, безопасные поля, читаемые подписи."""
     lay = fig.layout
-    legend_tr = [t for t in fig.data if t.type != "heatmap" and t.showlegend is not False]
+    legend_tr = [
+        t for t in fig.data if t.type != "heatmap" and t.showlegend is not False
+    ]
     has_legend = len(legend_tr) > 1 or any(bool(t.showlegend) for t in fig.data)
     height = lay.height or 400
     mt = lay.margin.t if lay.margin.t is not None else 80
@@ -55,11 +58,12 @@ def _dash_fix(fig):
             if cur:
                 lines.append(cur)
             wrapped.append("<br>".join(lines[:3]))
-        fig.update_yaxes(
-            tickvals=labels, ticktext=wrapped, tickfont=dict(size=10)
-        )
+        fig.update_yaxes(tickvals=labels, ticktext=wrapped, tickfont=dict(size=10))
     for tr_ in fig.data:
-        if getattr(tr_, "type", "") == "bar" and getattr(tr_, "textposition", "") == "outside":
+        if (
+            getattr(tr_, "type", "") == "bar"
+            and getattr(tr_, "textposition", "") == "outside"
+        ):
             src = tr_.x if horiz else tr_.y
             vals = []
             if src is not None:
@@ -83,6 +87,7 @@ def _dash_fix(fig):
     fig.update_layout(margin=dict(b=mb), title_font_size=13)
     return fig
 
+
 ui.setup_page(
     "2. Куда уходит время",
     "Три варианта часов заявки, точная интервальная декомпозиция времени до решения, внутренняя очередь и нерабочее окно Амстердама",
@@ -94,50 +99,50 @@ nw = ui.load_parquet("nonwork.parquet")
 rw = ui.load_parquet("rework.parquet")
 
 ui.why_and_def(
-    "Вопрос заказчика — почему заявка живёт ~19 суток при десятках минут реальной работы, "
-    "и кто именно держит процесс: сотрудники банка, клиент или календарное окно. "
-    "Клетка карты потерь TIMWOOD: Waiting.",
-    "Основная бизнес-метрика — lead_decision (от первого события кейса до первого терминального статуса). "
-    "Интервальная декомпозиция разбивает каждый межсобытийный интервал до t_decision на 7 взаимоисключающих классов "
-    "(сумма долей строго = 1.0). Внутренняя очередь по экземплярам (t_first_start − t_schedule) приводится отдельно "
-    "и никогда не складывается с интервальными долями из-за параллельности задач.",
+    "**Что узнаем:** сколько времени проходит от начала заявки до первого предложения и до решения, "
+    "и на каком этапе заявка в основном ждёт.",
+    "**Как читать:** сравнивайте медианное время до решения с медианным временем отправки первого предложения. "
+    "Ниже ожидание разбито на понятные категории; сумма категорий составляет всё время до решения. "
+    "Очередь сотрудников показана отдельно, потому что разные задачи могут идти одновременно.",
 )
 
 # ---- Section 1: Three Clocks ----
-st.subheader("1. Три часов процесса (Three Clocks)")
+st.subheader(
+    "1. Сколько проходит времени: от заявки до решения и до первого предложения"
+)
 clocks_df = pd.DataFrame(
     [
         {
-            "Часы": "lead_total (полное время жизни)",
-            "Границы интервала": "Первое событие кейса → последнее событие кейса",
-            "Выборка": f"Все кейсы ({ui.fmt_int(m['n_cases'])})",
+            "Показатель": "Полная длительность заявки (lead_total)",
+            "От начала до": "Последнего события в журнале",
+            "Кого считаем": f"Все заявки ({ui.fmt_int(m['n_cases'])})",
             "p50, ч": round(m["lead_total_p50_h"], 2),
             "p50, сут": round(m["lead_total_p50_h"] / 24.0, 2),
             "p95, сут": round(m["lead_total_p95_h"] / 24.0, 2),
             "Роль": "Контрольная техническая метрика (включает пакетный хвост закрытия)",
         },
         {
-            "Часы": "lead_decision (основная бизнес-метрика)",
-            "Границы интервала": "Первое событие кейса → первое терминальное (A_Pending / A_Cancelled / A_Denied)",
-            "Выборка": f"Нецензурированные ({ui.fmt_int(m['noncensored'])})",
+            "Показатель": "Время до первого решения (lead_decision)",
+            "От начала до": "Первого итога: одобрение, отмена или отказ",
+            "Кого считаем": f"Заявки с итогом ({ui.fmt_int(m['noncensored'])})",
             "p50, ч": round(m["lead_decision_p50_h"], 2),
             "p50, сут": round(m["lead_decision_p50_h"] / 24.0, 2),
             "p95, сут": round(m["lead_decision_p95_h"] / 24.0, 2),
             "Роль": f"Основная метрика решения (среднее {m['lead_decision_mean_h'] / 24:.1f} сут — сходится с ориентиром KPMG ~22 сут)",
         },
         {
-            "Часы": "time_to_offer (первая отправка O_Sent*)",
-            "Границы интервала": "Первое событие кейса → первый O_Sent* (клиент узнал об оффере)",
-            "Выборка": f"Нецензурированные с O_Sent* ({ui.fmt_int(m['time_to_offer_n'])})",
+            "Показатель": "Время до отправки первого предложения (O_Sent*)",
+            "От начала до": "Отправки первого предложения клиенту",
+            "Кого считаем": f"Заявки с итогом и отправленным предложением ({ui.fmt_int(m['time_to_offer_n'])})",
             "p50, ч": round(m["time_to_offer_p50_h"], 2),
             "p50, сут": round(m["time_to_offer_p50_h"] / 24.0, 3),
             "p95, сут": round(m["time_to_offer_p95_h"] / 24.0, 2),
             "Роль": "Скорость первичной подготовки и отправки предложения клиенту",
         },
         {
-            "Часы": "time_to_offer_created (вторичное поле)",
-            "Границы интервала": "Первое событие кейса → первый O_Create Offer (формирование внутри банка)",
-            "Выборка": f"Нецензурированные ({ui.fmt_int(m['noncensored'])})",
+            "Показатель": "Время до подготовки предложения (O_Create Offer)",
+            "От начала до": "Подготовки первого предложения внутри банка",
+            "Кого считаем": f"Заявки с итогом ({ui.fmt_int(m['noncensored'])})",
             "p50, ч": round(m["time_to_offer_created_p50_h"], 2),
             "p50, сут": round(m["time_to_offer_created_p50_h"] / 24.0, 3),
             "p95, сут": None,
@@ -152,8 +157,8 @@ with c_clk1:
     fig_clk = go.Figure()
     fig_clk.add_trace(
         go.Bar(
-            name="Медиана (p50), суток",
-            x=plot_clk["Часы"].str.split(" \\(").str[0],
+            name="Обычный срок (медиана), суток",
+            x=plot_clk["Показатель"],
             y=plot_clk["p50, сут"],
             marker_color=ui.PALETTE["blue"],
             text=[f"{v:.2f} сут" for v in plot_clk["p50, сут"]],
@@ -162,8 +167,8 @@ with c_clk1:
     )
     fig_clk.add_trace(
         go.Bar(
-            name="95-й перцентиль (p95), суток",
-            x=plot_clk["Часы"].str.split(" \\(").str[0],
+            name="Длительный срок (95% заявок укладываются), суток",
+            x=plot_clk["Показатель"],
             y=plot_clk["p95, сут"],
             marker_color=ui.PALETTE["amber"],
             text=[f"{v:.2f} сут" for v in plot_clk["p95, сут"]],
@@ -174,11 +179,18 @@ with c_clk1:
     fig_clk.update_layout(
         margin=dict(t=52, b=64, l=10, r=10),
         title_font_size=13,
-        legend=dict(orientation="h", yanchor="top", y=-0.16, x=0.5, xanchor="center", font_size=11),
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.16,
+            x=0.5,
+            xanchor="center",
+            font_size=11,
+        ),
     )
     fig_clk.update_layout(
         barmode="group",
-        title="Банк готовит первый оффер медианно за 0.93 суток,<br>остальное — ожидание исхода",
+        title=f"Первое предложение клиенту: {m['time_to_offer_p50_h'] / 24:.2f} суток;<br>затем заявка ждёт решения",
         yaxis_title="Суток",
         yaxis_range=[0, max(plot_clk["p95, сут"]) * 1.18],
     )
@@ -187,9 +199,10 @@ with c_clk1:
 with c_clk2:
     st.dataframe(clocks_df, width="stretch", hide_index=True)
     st.caption(
-        f"Банк формирует и отправляет первый оффер клиенту медианно за **{m['time_to_offer_p50_h']:.2f} ч** "
-        f"(**{m['time_to_offer_p50_h'] / 24:.3f} сут**). Оставшиеся ~18 суток из {m['lead_decision_p50_h'] / 24:.2f} сут "
-        "происходят уже после выставления первого оффера."
+        f"**Как читать:** p50 — середина распределения: у половины заявок значение меньше, у половины больше. "
+        f"Первое предложение отправлено через **{m['time_to_offer_p50_h']:.1f} часа** "
+        f"({m['time_to_offer_p50_h'] / 24:.2f} суток); медианное время до решения — "
+        f"**{m['lead_decision_p50_h'] / 24:.2f} суток**. Значит, основная часть ожидания возникает уже после отправки предложения."
     )
 
 st.divider()
@@ -233,7 +246,14 @@ with col_d1:
     )
     fig_ts.update_layout(
         title_font_size=14,
-        legend=dict(orientation="h", yanchor="top", y=-0.20, x=0.5, xanchor="center", font_size=11),
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.20,
+            x=0.5,
+            xanchor="center",
+            font_size=11,
+        ),
     )
     fig_ts.update_yaxes(autorange="reversed")
     st.plotly_chart(_dash_fix(fig_ts), width="stretch")
@@ -318,7 +338,14 @@ with nw_col1:
     fig_nw.update_layout(
         margin=dict(t=52, b=44, l=10, r=10),
         title_font_size=13,
-        legend=dict(orientation="h", yanchor="top", y=-0.12, x=0.5, xanchor="center", font_size=11),
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.12,
+            x=0.5,
+            xanchor="center",
+            font_size=11,
+        ),
     )
     fig_nw.update_layout(
         title=f"Вне окна Пн–Пт 08:00–18:00 проходит {m['nonwork_share'] * 100:.2f}%<br>межсобытийного времени"
@@ -350,8 +377,15 @@ with nw_col2:
     fig_cal = ui.style_fig(fig_cal, height=340)
     fig_cal.update_layout(
         margin=dict(t=44, b=110, l=10, r=10),
-    title_font_size=14,
-    legend=dict(orientation="h", yanchor="top", y=-0.24, x=0.5, xanchor="center", font_size=11),
+        title_font_size=14,
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.24,
+            x=0.5,
+            xanchor="center",
+            font_size=11,
+        ),
     )
     fig_cal.update_layout(
         barmode="stack",
@@ -371,4 +405,3 @@ st.dataframe(
     width="stretch",
     hide_index=True,
 )
-

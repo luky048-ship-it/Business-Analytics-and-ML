@@ -98,15 +98,15 @@ ho = ui.load_parquet("handover.parquet")
 rp = ui.load_parquet("resources.parquet")
 
 ui.why_and_def(
-    "Вопрос заказчика — теряется ли время на переключениях между сотрудниками, перегружены ли отдельные люди "
-    "и кто работает вне стандартной смены. Клетки карты потерь TIMWOOD: Overprocessing, Motion (плюс Muri).",
-    "E1 — доля смен исполнителя между соседними человеческими сегментами активной работы (start/resume, без системного ресурса User_1) "
-    "внутри заявки. Системный ресурс User_1 остаётся в графе процесса и метрике автоматизации, но исключён из человеческих метрик.",
+    "**Что узнаем:** как часто заявку передают между сотрудниками и насколько работа распределена между людьми и системой.",
+    "**Как читать:** основной показатель считает смену сотрудника между рабочими отрезками. "
+    "Системный ресурс `User_1` — автоматические записи, не сотрудник; он учитывается в доле автоматизации, "
+    "но исключён из показателей человеческой работы. Для сравнения показан упрощённый подсчёт по соседним записям журнала.",
 )
 
 # ---- Section 1: Handover E1 vs Naive ----
-st.subheader("1. Передача работы E1 по сегментам против наивного счёта по событиям")
-h_col1, h_col2 = st.columns([1.15, 1.0], gap="large")
+st.subheader("1. Как часто заявку передают от одного сотрудника другому")
+h_col1, h_col2 = st.columns([1.6, 0.8], gap="large")
 
 with h_col1:
     fig_ho = go.Figure()
@@ -133,13 +133,40 @@ with h_col1:
     fig_ho = ui.style_fig(fig_ho, height=340)
     fig_ho.update_layout(
         barmode="group",
-        title="Наивный счёт по соседним событиям занижает передачу работы в 4 раза",
-        yaxis_title="Доля пар, %",
-        yaxis_range=[0, 96],
+        title="Сравнение способов подсчёта смены исполнителя",
+        yaxis_title="Доля переходов, %",
+        yaxis_range=[0, 100],
+        height=440,
+        margin=dict(l=25, r=25, t=70, b=125),
+        title_font_size=15,
+        xaxis=dict(
+            tickmode="array",
+            tickvals=ho["label"].tolist(),
+            ticktext=[
+                "По рабочим<br>отрезкам",
+                "По соседним<br>событиям (упрощённо)",
+            ],
+            tickfont=dict(size=12),
+        ),
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.28,
+            x=0.5,
+            xanchor="center",
+            font_size=12,
+        ),
     )
-    st.plotly_chart(_dash_fix(fig_ho), width="stretch")
+    st.plotly_chart(fig_ho, width="stretch")
+
+st.caption(
+    f"**Вывод:** по рабочим отрезкам смена сотрудника происходит в {m['e1_segments'] * 100:.1f}% переходов. "
+    f"Упрощённый подсчёт по соседним событиям показывает {m['e1_naive'] * 100:.1f}%: он считает несколько записей одного рабочего подхода отдельно "
+    "и поэтому занижает число передач. В таблице справа приведено число сравнённых пар."
+)
 
 with h_col2:
+    st.markdown("**Сводка сравнения**")
     ho_disp = ho[["label", "n_pairs", "handover_rate", "same_resource_rate"]].copy()
     ho_disp["handover_rate"] = (ho_disp["handover_rate"] * 100.0).map(
         lambda x: f"{x:.2f}%"
@@ -150,10 +177,10 @@ with h_col2:
     st.dataframe(
         ho_disp.rename(
             columns={
-                "label": "Метод расчёта",
-                "n_pairs": "Пар переходов",
-                "handover_rate": "Доля смен ресурса",
-                "same_resource_rate": "Сохранение ресурса",
+                "label": "Способ подсчёта",
+                "n_pairs": "Сравнено пар",
+                "handover_rate": "Смена сотрудника",
+                "same_resource_rate": "Тот же сотрудник",
             }
         ),
         width="stretch",
@@ -170,8 +197,10 @@ with h_col2:
 st.divider()
 
 # ---- Section 2: Automation User_1 & Night / Weekend Regime ----
-st.subheader(
-    "2. Автоматизация (`is_system`), ночной режим и работа в выходные (Europe/Amsterdam)"
+st.subheader("2. Автоматические записи, ночная работа и выходные")
+st.caption(
+    "Время переведено в часовой пояс Амстердама. Ночью считаются часы с 22:00 до 06:00; выходные — суббота и воскресенье. "
+    "User_1 — системный ресурс, а не сотрудник."
 )
 a1, a2, a3, a4 = st.columns(4)
 a1.metric(

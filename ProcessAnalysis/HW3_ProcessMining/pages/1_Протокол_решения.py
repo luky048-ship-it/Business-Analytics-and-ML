@@ -15,10 +15,13 @@ if str(BASE) not in sys.path:
 
 import ui  # noqa: E402
 
+
 def _dash_fix(fig):
     """Унификация: легенда ниже подписи оси X, безопасные поля, шрифт заголовка."""
     lay = fig.layout
-    legend_tr = [t for t in fig.data if t.type != "heatmap" and t.showlegend is not False]
+    legend_tr = [
+        t for t in fig.data if t.type != "heatmap" and t.showlegend is not False
+    ]
     has_legend = len(legend_tr) > 1 or any(bool(t.showlegend) for t in fig.data)
     height = lay.height or 400
     mt = lay.margin.t if lay.margin.t is not None else 80
@@ -55,11 +58,12 @@ def _dash_fix(fig):
             if cur:
                 lines.append(cur)
             wrapped.append("<br>".join(lines[:3]))
-        fig.update_yaxes(
-            tickvals=labels, ticktext=wrapped, tickfont=dict(size=10)
-        )
+        fig.update_yaxes(tickvals=labels, ticktext=wrapped, tickfont=dict(size=10))
     for tr_ in fig.data:
-        if getattr(tr_, "type", "") == "bar" and getattr(tr_, "textposition", "") == "outside":
+        if (
+            getattr(tr_, "type", "") == "bar"
+            and getattr(tr_, "textposition", "") == "outside"
+        ):
             src = tr_.x if horiz else tr_.y
             vals = []
             if src is not None:
@@ -83,6 +87,7 @@ def _dash_fix(fig):
     fig.update_layout(margin=dict(b=mb), title_font_size=13)
     return fig
 
+
 ui.setup_page(
     "1. Протокол решения и 5 KPI процесса",
     "Управленческая сводка для владельца процесса кредитной заявки: от фактов исторического журнала к решению и способу проверки",
@@ -93,11 +98,10 @@ d = ui.load_json("decision.json")
 m = ui.load_json("metrics.json")
 
 ui.why_and_def(
-    "Вопрос заказчика — менять ли политику контакта с клиентом после отправки оффера "
-    "(SLA/таймер повторного звонка, авто-напоминания, правило закрытия неактивных заявок). "
-    "Клетки карты потерь TIMWOOD: Waiting, Inventory (WIP), Defects.",
-    "Ровно пять управленческих KPI процесса с фиксированным определением, направлением оптимизации, "
-    "оценочным порогом (assumed — не согласован с владельцем процесса) и регламентом действия при отклонении.",
+    "**Вопрос для решения:** менять ли порядок повторных контактов после предложения банка и как закрывать заявки, "
+    "которые долго не получают ответа.",
+    "**Как читать:** пять показателей описывают длительность процесса, долю активной работы, ожидание клиента, "
+    "выбор предложения и отмены после звонка. Цветовые ориентиры предварительные и ещё не согласованы с владельцем процесса.",
 )
 
 # ---- 5 KPI Cards ----
