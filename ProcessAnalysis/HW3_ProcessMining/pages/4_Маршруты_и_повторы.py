@@ -15,6 +15,74 @@ if str(BASE) not in sys.path:
 
 import ui  # noqa: E402
 
+def _dash_fix(fig):
+    """Унификация: легенда ниже подписи оси X, безопасные поля, шрифт заголовка."""
+    lay = fig.layout
+    legend_tr = [t for t in fig.data if t.type != "heatmap" and t.showlegend is not False]
+    has_legend = len(legend_tr) > 1 or any(bool(t.showlegend) for t in fig.data)
+    height = lay.height or 400
+    mt = lay.margin.t if lay.margin.t is not None else 80
+    mb = lay.margin.b if lay.margin.b is not None else 80
+    if has_legend:
+        plot_h = max(height - mt - mb, 120)
+        fig.update_layout(
+            legend=dict(
+                orientation="h",
+                yanchor="top",
+                y=-48.0 / plot_h,
+                x=0.5,
+                xanchor="center",
+                font_size=11,
+            )
+        )
+        mb = max(mb, 100)
+    if lay.margin.r and lay.margin.r > 40:
+        fig.update_layout(margin=dict(r=40))
+    horiz = any(getattr(t, "orientation", None) == "h" for t in fig.data) or any(
+        getattr(t, "type", "") == "funnel" for t in fig.data
+    )
+    if horiz and fig.data and fig.data[0].y is not None:
+        labels = [str(v) for v in fig.data[0].y]
+        wrapped = []
+        for lab in labels:
+            words, lines, cur = lab.split(), [], ""
+            for w in words:
+                if cur and len(cur) + 1 + len(w) > 18:
+                    lines.append(cur)
+                    cur = w
+                else:
+                    cur = f"{cur} {w}".strip()
+            if cur:
+                lines.append(cur)
+            wrapped.append("<br>".join(lines[:3]))
+        fig.update_yaxes(
+            tickvals=labels, ticktext=wrapped, tickfont=dict(size=10)
+        )
+    for tr_ in fig.data:
+        if getattr(tr_, "type", "") == "bar" and getattr(tr_, "textposition", "") == "outside":
+            src = tr_.x if horiz else tr_.y
+            vals = []
+            if src is not None:
+                for v in list(src):
+                    try:
+                        vals.append(float(v))
+                    except (TypeError, ValueError):
+                        vals.append(v)
+            nums = [v for v in vals if isinstance(v, (int, float))]
+            if nums:
+                mx = max(nums)
+                pos = []
+                for v in vals:
+                    if isinstance(v, (int, float)) and mx and v >= 0.25 * mx:
+                        pos.append("inside")
+                    else:
+                        pos.append("outside")
+                tr_.textposition = pos
+                tr_.insidetextanchor = "end"
+                tr_.insidetextfont = dict(color="white")
+    fig.update_layout(margin=dict(b=mb), title_font_size=13)
+    return fig
+
 ui.setup_page(
     "4. Маршруты, соответствие процессу и повторы работы",
     "Вариантный анализ и Парето, граф переходов (DFG) с отсечением по частоте и времени, переделки по schedule и мультиоффер",
@@ -78,7 +146,7 @@ with v_col1:
         xaxis={"title": "Ранг варианта (логарифмическая шкала)", "type": "log"},
         yaxis={"title": "Покрытие заявок, %", "range": [0, 50]},
     )
-    st.plotly_chart(fig_par, width="stretch")
+    st.plotly_chart(_dash_fix(fig_par), width="stretch")
 
 with v_col2:
     cov_df = pd.DataFrame(
@@ -139,6 +207,14 @@ st.divider()
 st.subheader(
     "2. Граф переходов (DFG) и Conformance-покрытие при отсечении редких и быстрых рёбер"
 )
+
+st.markdown(
+    "**Как читать граф:** узел — активность, стрелка — «в части заявок B началось сразу после A». "
+    "Толщина стрелки = доля заявок с этим переходом (case_share), цвет = медианное время перехода "
+    "(серый <4 ч, янтарный 4–48 ч, красный ≥48 ч). Ползунки ниже — фильтры шума: по частоте и по времени; "
+    "четыре метрики под ними показывают цену фильтра (сколько рёбер осталось и какую долю переходов они покрывают). "
+    "Вид без фильтров — справочный, а не ответ: начните с порога 0.05–0.10 или выберите фокус по активности."
+)
 sl1, sl2 = st.columns(2)
 with sl1:
     min_case_share = st.slider(
@@ -157,9 +233,19 @@ with sl2:
         step=1.0,
     )
 
+focus_act = st.selectbox(
+    "Фокус на активности (только её входящие и исходящие переходы):",
+    options=["Весь процесс"] + sorted(de["activity_from"].unique().tolist()),
+)
+
 filtered_edges = de[
     (de["case_share"] >= min_case_share) & (de["median_h"] >= min_median_h)
 ].copy()
+if focus_act != "Весь процесс":
+    filtered_edges = filtered_edges[
+        (filtered_edges["activity_from"] == focus_act)
+        | (filtered_edges["activity_to"] == focus_act)
+    ].copy()
 covered_share = float(filtered_edges["event_share"].sum())
 outside_share = max(0.0, 1.0 - covered_share)
 
@@ -176,7 +262,7 @@ fig_dfg = ui.build_dfg_figure(
         f"(цвет ребра: красный ≥48 ч, янтарный 4–48 ч, серый <4 ч)"
     ),
 )
-st.plotly_chart(fig_dfg, width="stretch")
+st.plotly_chart(_dash_fix(fig_dfg), width="stretch")
 
 de_disp = filtered_edges.head(25)[
     [
@@ -250,7 +336,7 @@ with r_col1:
         xaxis_title="Количество",
     )
     fig_ev.update_yaxes(autorange="reversed")
-    st.plotly_chart(fig_ev, width="stretch")
+    st.plotly_chart(_dash_fix(fig_ev), width="stretch")
 
 with r_col2:
     fig_rw = go.Figure()
@@ -279,7 +365,7 @@ with r_col2:
         xaxis_title="Доля, %",
     )
     fig_rw.update_yaxes(autorange="reversed")
-    st.plotly_chart(fig_rw, width="stretch")
+    st.plotly_chart(_dash_fix(fig_rw), width="stretch")
 
 rw_disp = rw[
     [
@@ -350,11 +436,11 @@ with o_col1:
     fig_off = ui.style_fig(fig_off, height=340)
     fig_off.update_layout(
         barmode="group",
-        title="Конверсия Selected растёт при перевыпуске условий (ассоциация, не причинный эффект)",
+        title="Конверсия Selected растёт при перевыпуске условий<br>(ассоциация, не причинный эффект)",
         yaxis_title="Доля кейсов корзины, %",
         yaxis_range=[0, 95],
     )
-    st.plotly_chart(fig_off, width="stretch")
+    st.plotly_chart(_dash_fix(fig_off), width="stretch")
 
 with o_col2:
     osum_disp = osum[
@@ -395,10 +481,3 @@ with o_col2:
         f"что совпадает с нашей **общей** конверсией по всем кейсам (**{m['selected_conversion'] * 100:.2f}%**), "
         f"тогда как строго на `n_offers == 1` конверсия равна **{m['selected_conversion_n1'] * 100:.2f}%** — расхождение ярлыка знаменателя зафиксировано без подгонки."
     )
-
-ui.caveat(
-    f"Нельзя смешивать `Selected` (оффер выбран к выдаче: **{m['selected_conversion'] * 100:.2f}%** кейсов, "
-    f"**{m['selected_per_offer'] * 100:.2f}%** офферов, не более {m['max_selected_per_case']} на кейс) и `Accepted` "
-    f"(предварительная квалификация оффера: **{m['accepted_case_share'] * 100:.2f}%** кейсов, **{m['accepted_per_offer'] * 100:.2f}%** офферов, до 10 на кейс). "
-    "Рост конверсии на 2–3+ офферах отражает отбор вовлечённых клиентов в переговорный цикл, а не рекомендацию искусственно дробить офферы."
-)

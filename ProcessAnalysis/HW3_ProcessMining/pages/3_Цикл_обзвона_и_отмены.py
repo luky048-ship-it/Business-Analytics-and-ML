@@ -15,6 +15,74 @@ if str(BASE) not in sys.path:
 
 import ui  # noqa: E402
 
+def _dash_fix(fig):
+    """Унификация: легенда ниже подписи оси X, безопасные поля, шрифт заголовка."""
+    lay = fig.layout
+    legend_tr = [t for t in fig.data if t.type != "heatmap" and t.showlegend is not False]
+    has_legend = len(legend_tr) > 1 or any(bool(t.showlegend) for t in fig.data)
+    height = lay.height or 400
+    mt = lay.margin.t if lay.margin.t is not None else 80
+    mb = lay.margin.b if lay.margin.b is not None else 80
+    if has_legend:
+        plot_h = max(height - mt - mb, 120)
+        fig.update_layout(
+            legend=dict(
+                orientation="h",
+                yanchor="top",
+                y=-48.0 / plot_h,
+                x=0.5,
+                xanchor="center",
+                font_size=11,
+            )
+        )
+        mb = max(mb, 100)
+    if lay.margin.r and lay.margin.r > 40:
+        fig.update_layout(margin=dict(r=40))
+    horiz = any(getattr(t, "orientation", None) == "h" for t in fig.data) or any(
+        getattr(t, "type", "") == "funnel" for t in fig.data
+    )
+    if horiz and fig.data and fig.data[0].y is not None:
+        labels = [str(v) for v in fig.data[0].y]
+        wrapped = []
+        for lab in labels:
+            words, lines, cur = lab.split(), [], ""
+            for w in words:
+                if cur and len(cur) + 1 + len(w) > 18:
+                    lines.append(cur)
+                    cur = w
+                else:
+                    cur = f"{cur} {w}".strip()
+            if cur:
+                lines.append(cur)
+            wrapped.append("<br>".join(lines[:3]))
+        fig.update_yaxes(
+            tickvals=labels, ticktext=wrapped, tickfont=dict(size=10)
+        )
+    for tr_ in fig.data:
+        if getattr(tr_, "type", "") == "bar" and getattr(tr_, "textposition", "") == "outside":
+            src = tr_.x if horiz else tr_.y
+            vals = []
+            if src is not None:
+                for v in list(src):
+                    try:
+                        vals.append(float(v))
+                    except (TypeError, ValueError):
+                        vals.append(v)
+            nums = [v for v in vals if isinstance(v, (int, float))]
+            if nums:
+                mx = max(nums)
+                pos = []
+                for v in vals:
+                    if isinstance(v, (int, float)) and mx and v >= 0.25 * mx:
+                        pos.append("inside")
+                    else:
+                        pos.append("outside")
+                tr_.textposition = pos
+                tr_.insidetextanchor = "end"
+                tr_.insidetextfont = dict(color="white")
+    fig.update_layout(margin=dict(b=mb), title_font_size=13)
+    return fig
+
 ui.setup_page(
     "3. Цикл обзвона и отмены",
     "Диагностика этапа после выставления оффера: воронка, таймер +4 дня, молчание перед отменой, матрица переходов и разбор отдельных заявок",
@@ -89,9 +157,9 @@ with f_col1:
         legend_top=False,
     )
     fig_fun.update_layout(
-        title="Воронка от создания заявки до подписания Selected и A_Pending"
+        title="Воронка от создания заявки до подписания Selected<br>и A_Pending"
     )
-    st.plotly_chart(fig_fun, width="stretch")
+    st.plotly_chart(_dash_fix(fig_fun), width="stretch")
 
 with f_col2:
     out_df = cc[cc["aspect"] == "outcomes"][["label", "n", "share", "median_h"]].copy()
@@ -158,14 +226,14 @@ with t_col1:
     )
     fig_fu.update_layout(
         title=(
-            f"Все {ui.fmt_int(m['sent_cases'])} кейсов с O_Sent*: среди {ui.fmt_int(m['followup_n'])} с follow-up "
+            f"Все {ui.fmt_int(m['sent_cases'])} кейсов с O_Sent*:<br>среди {ui.fmt_int(m['followup_n'])} с follow-up "
             f"в правило +4 дн. попадает {m['followup_on_rule_share'] * 100:.2f}%"
         ),
         xaxis_title="Доля от кейсов с отправленным оффером, %",
         xaxis_range=[0, fu["share"].max() * 138.0],
     )
     fig_fu.update_yaxes(autorange="reversed")
-    st.plotly_chart(fig_fu, width="stretch")
+    st.plotly_chart(_dash_fix(fig_fu), width="stretch")
 
 with t_col2:
     st.markdown(
@@ -197,34 +265,34 @@ s_col1, s_col2 = st.columns([1.1, 1.1], gap="large")
 with s_col1:
     w_ca_row = rw[rw["activity"] == "W_Call after offers"].iloc[0]
     compare_bars = pd.DataFrame(
-        [
-            {
-                "Мера (W_Call after offers)": f"Активная работа человека в экз. (p50 = {m['call_after_active_p50_min']:.1f} мин)",
-                "Часы": m["call_after_active_p50_min"] / 60.0,
-                "Цвет": ui.PALETTE["green"],
-            },
-            {
-                "Мера (W_Call after offers)": f"Длительность экземпляра span (n = {ui.fmt_int(w_ca_row['n_instances'])} экз.)",
-                "Часы": m["sojourn_instance_call_after_p50_h"],
-                "Цвет": ui.PALETTE["sky"],
-            },
-            {
-                "Мера (W_Call after offers)": f"Sojourn в кейсе — все заявки с обзвоном (n = {ui.fmt_int(m['sojourn_case_call_after_n'])})",
-                "Часы": m["sojourn_case_call_after_p50_h"],
-                "Цвет": ui.PALETTE["blue"],
-            },
-            {
-                "Мера (W_Call after offers)": f"Последний интервал тишины перед A_Cancelled (n = {ui.fmt_int(m['cancel_after_call_cases'])})",
-                "Часы": m["cancel_after_call_median_h"],
-                "Цвет": ui.PALETTE["amber"],
-            },
-            {
-                "Мера (W_Call after offers)": f"Sojourn в кейсе на тех же {ui.fmt_int(m['cancel_after_call_cases'])} отменах",
-                "Часы": m["sojourn_cancelled_after_call_p50_h"],
-                "Цвет": ui.PALETTE["red"],
-            },
-        ]
-    )
+    [
+        {
+            "Мера (W_Call after offers)": f"[Экз., n={ui.fmt_int(w_ca_row['n_instances'])}] Активная работа (p50 = {m['call_after_active_p50_min']:.1f} мин)",
+            "Часы": m["call_after_active_p50_min"] / 60.0,
+            "Цвет": ui.PALETTE["green"],
+        },
+        {
+            "Мера (W_Call after offers)": f"[Экз., n={ui.fmt_int(w_ca_row['n_instances'])}] Span экземпляра",
+            "Часы": m["sojourn_instance_call_after_p50_h"],
+            "Цвет": ui.PALETTE["sky"],
+        },
+        {
+            "Мера (W_Call after offers)": f"[Заявки, n={ui.fmt_int(m['sojourn_case_call_after_n'])}] Sojourn W_Call after offers",
+            "Часы": m["sojourn_case_call_after_p50_h"],
+            "Цвет": ui.PALETTE["blue"],
+        },
+        {
+            "Мера (W_Call after offers)": f"[Отмены, n={ui.fmt_int(m['cancel_after_call_cases'])}] Полный sojourn W_Call after offers",
+            "Часы": m["sojourn_cancelled_after_call_p50_h"],
+            "Цвет": ui.PALETTE["red"],
+        },
+        {
+            "Мера (W_Call after offers)": f"[Отмены, n={ui.fmt_int(m['cancel_after_call_cases'])}] из него: тишина перед A_Cancelled",
+            "Часы": m["cancel_after_call_median_h"],
+            "Цвет": ui.PALETTE["amber"],
+        },
+    ]
+)
     fig_soj = go.Figure(
         go.Bar(
             y=compare_bars["Мера (W_Call after offers)"],
@@ -241,16 +309,16 @@ with s_col1:
     fig_soj = ui.style_fig(
         fig_soj,
         height=360,
-        margin={"l": 10, "r": 115, "t": 50, "b": 28},
+        margin={"l": 10, "r": 135, "t": 50, "b": 28},
         legend_top=False,
     )
     fig_soj.update_layout(
         title="Сопоставление выборок: минуты разговора против недель ожидания",
         xaxis_title="Медиана времени, часов",
-        xaxis_range=[0, compare_bars["Часы"].max() * 1.28],
+        xaxis_range=[0, compare_bars["Часы"].max() * 1.45],
     )
     fig_soj.update_yaxes(autorange="reversed")
-    st.plotly_chart(fig_soj, width="stretch")
+    st.plotly_chart(_dash_fix(fig_soj), width="stretch")
 
 with s_col2:
     ci = cc[cc["aspect"] == "cancel_last_interval"].copy()
@@ -276,15 +344,14 @@ with s_col2:
         yaxis_title="Доля отмен с обзвоном, %",
         yaxis_range=[0, ci["share"].max() * 126.0],
     )
-    st.plotly_chart(fig_ci, width="stretch")
+    st.plotly_chart(_dash_fix(fig_ci), width="stretch")
 
-ui.caveat(
-    f"Нельзя сравнивать **{m['cancel_after_call_median_h']:.1f} ч** (последний интервал перед `A_Cancelled` "
-    f"на {ui.fmt_int(m['cancel_after_call_cases'])} отменённых кейсах) напрямую с **{m['sojourn_case_call_after_p50_h']:.1f} ч** "
-    f"(per-case sojourn по всем {ui.fmt_int(m['sojourn_case_call_after_n'])} заявкам): это разные знаменатели. "
-    f"На сопоставимой выборке тех же {ui.fmt_int(m['cancel_after_call_cases'])} отмен полный sojourn `W_Call after offers` "
-    f"составляет **{m['sojourn_cancelled_after_call_p50_h']:.1f} ч** ({m['sojourn_cancelled_after_call_p50_h'] / 24:.1f} сут), "
-    f"из которых {m['cancel_after_call_median_h'] / 24:.1f} сут — финальное ожидание без единого события."
+st.caption(
+    f"Примечание о знаменателях: {m['cancel_after_call_median_h']:.1f} ч — только финальный интервал тишины на "
+    f"{ui.fmt_int(m['cancel_after_call_cases'])} отменах; полный sojourn на той же выборке равен "
+    f"{m['sojourn_cancelled_after_call_p50_h']:.1f} ч ({m['sojourn_cancelled_after_call_p50_h'] / 24:.1f} сут). "
+    f"Сравнивать эти значения с {m['sojourn_case_call_after_p50_h']:.1f} ч (sojourn по всем "
+    f"{ui.fmt_int(m['sojourn_case_call_after_n'])} заявкам с обзвоном) нельзя: выборки разные."
 )
 
 st.divider()
@@ -334,7 +401,7 @@ with m_col1:
     fig_hm.update_layout(title="Топ-12 активностей по объёму (пары с n < 30 скрыты)")
     fig_hm.update_xaxes(tickangle=-35)
     fig_hm.update_yaxes(autorange="reversed")
-    st.plotly_chart(fig_hm, width="stretch")
+    st.plotly_chart(_dash_fix(fig_hm), width="stretch")
 
 with m_col2:
     st.markdown("#### Прямые переходы в отмену `A_Cancelled`")
@@ -452,7 +519,7 @@ fig_tl.update_layout(
     yaxis_title="Активность",
 )
 fig_tl.update_yaxes(autorange="reversed")
-st.plotly_chart(fig_tl, width="stretch")
+st.plotly_chart(_dash_fix(fig_tl), width="stretch")
 
 with st.expander(f"Таблица событий заявки {selected_cid} ({len(one)} строк)"):
     one_disp = one[

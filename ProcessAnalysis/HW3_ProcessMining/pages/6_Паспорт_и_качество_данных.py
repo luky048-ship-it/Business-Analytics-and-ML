@@ -15,6 +15,78 @@ if str(BASE) not in sys.path:
 
 import ui  # noqa: E402
 
+
+def _dash_fix(fig):
+    """Унификация: легенда ниже подписи оси X, безопасные поля, шрифт заголовка."""
+    lay = fig.layout
+    legend_tr = [
+        t for t in fig.data if t.type != "heatmap" and t.showlegend is not False
+    ]
+    has_legend = len(legend_tr) > 1 or any(bool(t.showlegend) for t in fig.data)
+    height = lay.height or 400
+    mt = lay.margin.t if lay.margin.t is not None else 80
+    mb = lay.margin.b if lay.margin.b is not None else 80
+    if has_legend:
+        plot_h = max(height - mt - mb, 120)
+        fig.update_layout(
+            legend=dict(
+                orientation="h",
+                yanchor="top",
+                y=-48.0 / plot_h,
+                x=0.5,
+                xanchor="center",
+                font_size=11,
+            )
+        )
+        mb = max(mb, 100)
+    if lay.margin.r and lay.margin.r > 40:
+        fig.update_layout(margin=dict(r=40))
+    horiz = any(getattr(t, "orientation", None) == "h" for t in fig.data) or any(
+        getattr(t, "type", "") == "funnel" for t in fig.data
+    )
+    if horiz and fig.data and fig.data[0].y is not None:
+        labels = [str(v) for v in fig.data[0].y]
+        wrapped = []
+        for lab in labels:
+            words, lines, cur = lab.split(), [], ""
+            for w in words:
+                if cur and len(cur) + 1 + len(w) > 18:
+                    lines.append(cur)
+                    cur = w
+                else:
+                    cur = f"{cur} {w}".strip()
+            if cur:
+                lines.append(cur)
+            wrapped.append("<br>".join(lines[:3]))
+        fig.update_yaxes(
+            tickvals=labels, ticktext=wrapped, tickfont=dict(size=10)
+        )
+    for tr_ in fig.data:
+        if getattr(tr_, "type", "") == "bar" and getattr(tr_, "textposition", "") == "outside":
+            src = tr_.x if horiz else tr_.y
+            vals = []
+            if src is not None:
+                for v in list(src):
+                    try:
+                        vals.append(float(v))
+                    except (TypeError, ValueError):
+                        vals.append(v)
+            nums = [v for v in vals if isinstance(v, (int, float))]
+            if nums:
+                mx = max(nums)
+                pos = []
+                for v in vals:
+                    if isinstance(v, (int, float)) and mx and v >= 0.25 * mx:
+                        pos.append("inside")
+                    else:
+                        pos.append("outside")
+                tr_.textposition = pos
+                tr_.insidetextanchor = "end"
+                tr_.insidetextfont = dict(color="white")
+    fig.update_layout(margin=dict(b=mb), title_font_size=13)
+    return fig
+
+
 ui.setup_page(
     "6. Паспорт датасета и качество данных",
     "Входной контракт events.parquet, правая цензура (часы и сутки), структурные пропуски и защита от ложных трактовок",
@@ -97,7 +169,7 @@ with l_col1:
         yaxis_title="Доля событий журнала, %",
         yaxis_range=[0, 78],
     )
-    st.plotly_chart(fig_lay, width="stretch")
+    st.plotly_chart(_dash_fix(fig_lay), width="stretch")
 
 with l_col2:
     st.markdown("#### Правила работы со слоями данных")
@@ -178,12 +250,12 @@ with c_col2:
         legend_top=False,
     )
     fig_c.update_layout(
-        title="Контроль размерности: подмножество цензуры (97.8 сут) ≤ максимума лога (286.1 сут)",
+        title="Контроль размерности:<br>подмножество цензуры (97.8 сут) ≤ максимума лога (286.1 сут)",
         xaxis_title="Длительность, суток",
         xaxis_range=[0, (m["lead_total_max_h"] / 24.0) * 1.28],
     )
     fig_c.update_yaxes(autorange="reversed")
-    st.plotly_chart(fig_c, width="stretch")
+    st.plotly_chart(_dash_fix(fig_c), width="stretch")
 
 st.divider()
 
@@ -199,10 +271,3 @@ qp_disp = qp[["category", "title", "status", "note", "impact_ru"]].rename(
     }
 )
 st.dataframe(qp_disp, width="stretch", hide_index=True)
-
-ui.caveat(
-    "Исправление критической ошибки размерности: в раннем черновике EDA вывод `dur_h.describe()` для 98 безрешённых заявок "
-    f"был посчитан в часах (**p50 = {m['censored_p50_h']:.1f} ч**, **max = {m['censored_max_h']:.1f} ч**), но ошибочно подписан сутками "
-    f"(648 суток превысило бы физическую длину всего лога **{m['lead_total_max_h'] / 24:.1f} сут**). В пайплайне и обновлённом отчёте "
-    "единицы строго разделены с явным делением на 24."
-)

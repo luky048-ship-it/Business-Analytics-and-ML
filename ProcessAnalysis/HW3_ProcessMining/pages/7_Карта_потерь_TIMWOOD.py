@@ -15,6 +15,74 @@ if str(BASE) not in sys.path:
 
 import ui  # noqa: E402
 
+def _dash_fix(fig):
+    """Унификация: легенда ниже оси, безопасные поля, читаемые подписи."""
+    lay = fig.layout
+    legend_tr = [t for t in fig.data if t.type != "heatmap" and t.showlegend is not False]
+    has_legend = len(legend_tr) > 1 or any(bool(t.showlegend) for t in fig.data)
+    height = lay.height or 400
+    mt = lay.margin.t if lay.margin.t is not None else 80
+    mb = lay.margin.b if lay.margin.b is not None else 80
+    if has_legend:
+        plot_h = max(height - mt - mb, 120)
+        fig.update_layout(
+            legend=dict(
+                orientation="h",
+                yanchor="top",
+                y=-48.0 / plot_h,
+                x=0.5,
+                xanchor="center",
+                font_size=11,
+            )
+        )
+        mb = max(mb, 100)
+    if lay.margin.r and lay.margin.r > 40:
+        fig.update_layout(margin=dict(r=40))
+    horiz = any(getattr(t, "orientation", None) == "h" for t in fig.data) or any(
+        getattr(t, "type", "") == "funnel" for t in fig.data
+    )
+    if horiz and fig.data and fig.data[0].y is not None:
+        labels = [str(v) for v in fig.data[0].y]
+        wrapped = []
+        for lab in labels:
+            words, lines, cur = lab.split(), [], ""
+            for w in words:
+                if cur and len(cur) + 1 + len(w) > 18:
+                    lines.append(cur)
+                    cur = w
+                else:
+                    cur = f"{cur} {w}".strip()
+            if cur:
+                lines.append(cur)
+            wrapped.append("<br>".join(lines[:3]))
+        fig.update_yaxes(
+            tickvals=labels, ticktext=wrapped, tickfont=dict(size=10)
+        )
+    for tr_ in fig.data:
+        if getattr(tr_, "type", "") == "bar" and getattr(tr_, "textposition", "") == "outside":
+            src = tr_.x if horiz else tr_.y
+            vals = []
+            if src is not None:
+                for v in list(src):
+                    try:
+                        vals.append(float(v))
+                    except (TypeError, ValueError):
+                        vals.append(v)
+            nums = [v for v in vals if isinstance(v, (int, float))]
+            if nums:
+                mx = max(nums)
+                pos = []
+                for v in vals:
+                    if isinstance(v, (int, float)) and mx and v >= 0.25 * mx:
+                        pos.append("inside")
+                    else:
+                        pos.append("outside")
+                tr_.textposition = pos
+                tr_.insidetextanchor = "end"
+                tr_.insidetextfont = dict(color="white")
+    fig.update_layout(margin=dict(b=mb), title_font_size=13)
+    return fig
+
 ui.setup_page(
     "7. Карта операционных потерь TIMWOOD (Muda / Mura / Muri)",
     "TIMWOOD используется как проверочная карта покрытия диагностики, а не как искусственная структура дашборда",
@@ -66,7 +134,7 @@ with w_col1:
         xaxis_range=[0, 102],
     )
     fig_wm.update_yaxes(autorange="reversed")
-    st.plotly_chart(fig_wm, width="stretch")
+    st.plotly_chart(_dash_fix(fig_wm), width="stretch")
 
 with w_col2:
     st.markdown("#### Меры в натуральных единицах и границы данных")
@@ -82,12 +150,10 @@ with w_col2:
         f"p90 = {m['human_resources_per_case_p90']:.0f} чел. на один кейс",
         delta_color="off",
     )
-    st.metric(
-        "Transport (Физическая пересылка)",
-        "Нет данных в логе",
-        "Журнал содержит только цифровые статусы O_Sent* / O_Returned",
-        delta_color="off",
-    )
+    st.caption(
+    "Transport и прочие виды потерь, не измеримые по цифровому следу, зафиксированы "
+    "в матрице покрытия ниже со статусом «Нет данных в логе» и объяснением причины."
+)
 
 st.divider()
 

@@ -15,6 +15,74 @@ if str(BASE) not in sys.path:
 
 import ui  # noqa: E402
 
+def _dash_fix(fig):
+    """Унификация: легенда ниже оси, безопасные поля, читаемые подписи."""
+    lay = fig.layout
+    legend_tr = [t for t in fig.data if t.type != "heatmap" and t.showlegend is not False]
+    has_legend = len(legend_tr) > 1 or any(bool(t.showlegend) for t in fig.data)
+    height = lay.height or 400
+    mt = lay.margin.t if lay.margin.t is not None else 80
+    mb = lay.margin.b if lay.margin.b is not None else 80
+    if has_legend:
+        plot_h = max(height - mt - mb, 120)
+        fig.update_layout(
+            legend=dict(
+                orientation="h",
+                yanchor="top",
+                y=-48.0 / plot_h,
+                x=0.5,
+                xanchor="center",
+                font_size=11,
+            )
+        )
+        mb = max(mb, 100)
+    if lay.margin.r and lay.margin.r > 40:
+        fig.update_layout(margin=dict(r=40))
+    horiz = any(getattr(t, "orientation", None) == "h" for t in fig.data) or any(
+        getattr(t, "type", "") == "funnel" for t in fig.data
+    )
+    if horiz and fig.data and fig.data[0].y is not None:
+        labels = [str(v) for v in fig.data[0].y]
+        wrapped = []
+        for lab in labels:
+            words, lines, cur = lab.split(), [], ""
+            for w in words:
+                if cur and len(cur) + 1 + len(w) > 18:
+                    lines.append(cur)
+                    cur = w
+                else:
+                    cur = f"{cur} {w}".strip()
+            if cur:
+                lines.append(cur)
+            wrapped.append("<br>".join(lines[:3]))
+        fig.update_yaxes(
+            tickvals=labels, ticktext=wrapped, tickfont=dict(size=10)
+        )
+    for tr_ in fig.data:
+        if getattr(tr_, "type", "") == "bar" and getattr(tr_, "textposition", "") == "outside":
+            src = tr_.x if horiz else tr_.y
+            vals = []
+            if src is not None:
+                for v in list(src):
+                    try:
+                        vals.append(float(v))
+                    except (TypeError, ValueError):
+                        vals.append(v)
+            nums = [v for v in vals if isinstance(v, (int, float))]
+            if nums:
+                mx = max(nums)
+                pos = []
+                for v in vals:
+                    if isinstance(v, (int, float)) and mx and v >= 0.25 * mx:
+                        pos.append("inside")
+                    else:
+                        pos.append("outside")
+                tr_.textposition = pos
+                tr_.insidetextanchor = "end"
+                tr_.insidetextfont = dict(color="white")
+    fig.update_layout(margin=dict(b=mb), title_font_size=13)
+    return fig
+
 ui.setup_page(
     "2. Куда уходит время",
     "Три варианта часов заявки, точная интервальная декомпозиция времени до решения, внутренняя очередь и нерабочее окно Амстердама",
@@ -104,12 +172,17 @@ with c_clk1:
     )
     fig_clk = ui.style_fig(fig_clk, height=340)
     fig_clk.update_layout(
+        margin=dict(t=52, b=64, l=10, r=10),
+        title_font_size=13,
+        legend=dict(orientation="h", yanchor="top", y=-0.16, x=0.5, xanchor="center", font_size=11),
+    )
+    fig_clk.update_layout(
         barmode="group",
-        title="Банк готовит первый оффер медианно за 0.93 суток, остальное — ожидание исхода",
+        title="Банк готовит первый оффер медианно за 0.93 суток,<br>остальное — ожидание исхода",
         yaxis_title="Суток",
         yaxis_range=[0, max(plot_clk["p95, сут"]) * 1.18],
     )
-    st.plotly_chart(fig_clk, width="stretch")
+    st.plotly_chart(_dash_fix(fig_clk), width="stretch")
 
 with c_clk2:
     st.dataframe(clocks_df, width="stretch", hide_index=True)
@@ -150,16 +223,20 @@ with col_d1:
         )
     )
     fig_ts = ui.style_fig(
-        fig_ts, height=390, margin={"l": 10, "r": 55, "t": 54, "b": 32}
+        fig_ts, height=390, margin={"l": 10, "r": 55, "t": 52, "b": 110}
     )
     fig_ts.update_layout(
         barmode="group",
-        title="Интервальная декомпозиция (сумма классов по кейсу = lead_decision)",
+        title="Интервальная декомпозиция<br>(сумма классов по кейсу = lead_decision)",
         xaxis_title="Доля времени, %",
         xaxis_range=[0, max(ts["case_median_share"].max(), ts["share"].max()) * 118.0],
     )
+    fig_ts.update_layout(
+        title_font_size=14,
+        legend=dict(orientation="h", yanchor="top", y=-0.20, x=0.5, xanchor="center", font_size=11),
+    )
     fig_ts.update_yaxes(autorange="reversed")
-    st.plotly_chart(fig_ts, width="stretch")
+    st.plotly_chart(_dash_fix(fig_ts), width="stretch")
 
 with col_d2:
     q_sub = rw.sort_values("queue_p50_min", ascending=False)
@@ -176,18 +253,19 @@ with col_d2:
         )
     )
     fig_q = ui.style_fig(
-        fig_q, height=390, margin={"l": 10, "r": 65, "t": 54, "b": 32}, legend_top=False
+        fig_q, height=390, margin={"l": 10, "r": 65, "t": 52, "b": 64}, legend_top=False
     )
     fig_q.update_layout(
         title=(
-            f"Очередь сотрудников по экземплярам (sum(queue_s) на кейс: p50 = {m['queue_sum_median_h']:.2f} ч, "
+            f"Очередь сотрудников по экземплярам,<br>sum(queue_s) на кейс: p50 = {m['queue_sum_median_h']:.2f} ч,"
             f"p90 = {m['queue_sum_p90_h']:.1f} ч)"
         ),
         xaxis_title="Медиана t_first_start − t_schedule, минут",
         xaxis_range=[0, max(q_sub["queue_p50_min"].max() * 1.25, 10.0)],
     )
+    fig_q.update_layout(title_font_size=13)
     fig_q.update_yaxes(autorange="reversed")
-    st.plotly_chart(fig_q, width="stretch")
+    st.plotly_chart(_dash_fix(fig_q), width="stretch")
 
 ts_disp = ts[
     [
@@ -217,16 +295,6 @@ for col_p in ["Доля пула", "Медианная доля в кейсе", 
     ts_disp[col_p] = (ts_disp[col_p] * 100.0).round(2).map(lambda x: f"{x:.2f}%")
 st.dataframe(ts_disp, width="stretch", hide_index=True)
 
-ui.caveat(
-    f"1) Запрещено трактовать интервальную долю `wait_employee` ({m['wait_wait_employee_share'] * 100:.4f}%) "
-    "как «отсутствие очереди сотрудников»: событие `schedule` почти мгновенно перекрывается статусным маркером "
-    "`A_*`/`O_*`, поэтому ожидание старта задачи размазывается по `marker_gap` и `system_cycle`. Реальная "
-    f"внутренняя очередь измеряется по экземплярам: медиана `sum(queue_s)` = **{m['queue_sum_median_h']:.2f} ч** на кейс "
-    f"(p90 = **{m['queue_sum_p90_h']:.1f} ч**; у `W_Handle leads` медиана экземпляра 62.8 мин, у `W_Complete application` — 13.8 мин). "
-    f"2) Доля `wait_client_call` (**{m['wait_wait_client_call_share'] * 100:.2f}%**) — строгая нижняя граница ожидания клиента, "
-    f"так как в `pause_other` (**{m['wait_pause_other_share'] * 100:.2f}%**) входят приостановленные незвонковые задачи, "
-    "часть которых также ждёт клиентских документов."
-)
 
 st.divider()
 
@@ -248,9 +316,14 @@ with nw_col1:
     )
     fig_nw = ui.style_fig(fig_nw, height=340, legend_top=True)
     fig_nw.update_layout(
-        title=f"Вне окна Пн–Пт 08:00–18:00 проходит {m['nonwork_share'] * 100:.2f}% межсобытийного времени"
+        margin=dict(t=52, b=44, l=10, r=10),
+        title_font_size=13,
+        legend=dict(orientation="h", yanchor="top", y=-0.12, x=0.5, xanchor="center", font_size=11),
     )
-    st.plotly_chart(fig_nw, width="stretch")
+    fig_nw.update_layout(
+        title=f"Вне окна Пн–Пт 08:00–18:00 проходит {m['nonwork_share'] * 100:.2f}%<br>межсобытийного времени"
+    )
+    st.plotly_chart(_dash_fix(fig_nw), width="stretch")
 
 with nw_col2:
     ts_cal = ts.copy()
@@ -276,12 +349,17 @@ with nw_col2:
     )
     fig_cal = ui.style_fig(fig_cal, height=340)
     fig_cal.update_layout(
+        margin=dict(t=44, b=110, l=10, r=10),
+    title_font_size=14,
+    legend=dict(orientation="h", yanchor="top", y=-0.24, x=0.5, xanchor="center", font_size=11),
+    )
+    fig_cal.update_layout(
         barmode="stack",
         title="Структура рабочего и нерабочего времени внутри каждого класса",
         xaxis_title="Доля внутри класса, %",
     )
     fig_cal.update_yaxes(autorange="reversed")
-    st.plotly_chart(fig_cal, width="stretch")
+    st.plotly_chart(_dash_fix(fig_cal), width="stretch")
 
 nw_disp = nw.copy()
 nw_disp["Доля, %"] = (nw_disp["share"] * 100.0).round(2)
@@ -294,10 +372,3 @@ st.dataframe(
     hide_index=True,
 )
 
-ui.caveat(
-    f"Нерабочее время ({m['nonwork_share'] * 100:.2f}%) рассчитано как точное геометрическое пересечение каждого "
-    "интервала `[ts_from, ts_to)` с локальным календарём `Europe/Amsterdam` (с учётом переходов зимнего/летнего времени DST), "
-    "а не по грубому флагу часа левого события. В обычной неделе окно Пн–Пт 08:00–18:00 составляет 50 из 168 часов "
-    f"(29.76% календаря), поэтому доля {m['work_share'] * 100:.2f}% / {m['nonwork_share'] * 100:.2f}% означает, что многосуточные "
-    "паузы ожидания равномерно накрывают рабочие и нерабочие сутки, тогда как `active_work` на 74.6% лежит внутри дневной смены."
-)

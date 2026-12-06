@@ -15,6 +15,79 @@ if str(BASE) not in sys.path:
 
 import ui  # noqa: E402
 
+
+def _dash_fix(fig):
+    """Унификация: легенда ниже подписи оси X, безопасные поля, шрифт заголовка."""
+    lay = fig.layout
+    legend_tr = [
+        t for t in fig.data if t.type != "heatmap" and t.showlegend is not False
+    ]
+    has_legend = len(legend_tr) > 1 or any(bool(t.showlegend) for t in fig.data)
+    height = lay.height or 400
+    mt = lay.margin.t if lay.margin.t is not None else 80
+    mb = lay.margin.b if lay.margin.b is not None else 80
+    if has_legend:
+        plot_h = max(height - mt - mb, 120)
+        fig.update_layout(
+            legend=dict(
+                orientation="h",
+                yanchor="top",
+                y=-48.0 / plot_h,
+                x=0.5,
+                xanchor="center",
+                font_size=11,
+            )
+        )
+        mb = max(mb, 100)
+    if lay.margin.r and lay.margin.r > 40:
+        fig.update_layout(margin=dict(r=40))
+    horiz = any(getattr(t, "orientation", None) == "h" for t in fig.data) or any(
+        getattr(t, "type", "") == "funnel" for t in fig.data
+    )
+    if horiz and fig.data and fig.data[0].y is not None:
+        labels = [str(v) for v in fig.data[0].y]
+        wrapped = []
+        for lab in labels:
+            words, lines, cur = lab.split(), [], ""
+            for w in words:
+                if cur and len(cur) + 1 + len(w) > 18:
+                    lines.append(cur)
+                    cur = w
+                else:
+                    cur = f"{cur} {w}".strip()
+            if cur:
+                lines.append(cur)
+            wrapped.append("<br>".join(lines[:3]))
+        fig.update_yaxes(tickvals=labels, ticktext=wrapped, tickfont=dict(size=10))
+    for tr_ in fig.data:
+        if (
+            getattr(tr_, "type", "") == "bar"
+            and getattr(tr_, "textposition", "") == "outside"
+        ):
+            src = tr_.x if horiz else tr_.y
+            vals = []
+            if src is not None:
+                for v in list(src):
+                    try:
+                        vals.append(float(v))
+                    except (TypeError, ValueError):
+                        vals.append(v)
+            nums = [v for v in vals if isinstance(v, (int, float))]
+            if nums:
+                mx = max(nums)
+                pos = []
+                for v in vals:
+                    if isinstance(v, (int, float)) and mx and v >= 0.25 * mx:
+                        pos.append("inside")
+                    else:
+                        pos.append("outside")
+                tr_.textposition = pos
+                tr_.insidetextanchor = "end"
+                tr_.insidetextfont = dict(color="white")
+    fig.update_layout(margin=dict(b=mb), title_font_size=13)
+    return fig
+
+
 ui.setup_page(
     "5. Люди, передача работы и доля автоматизации",
     "Метрика передачи E1 по сегментам против наивного счёта, загрузка исполнителей, работа в выходные и конвейер User_1",
@@ -64,7 +137,7 @@ with h_col1:
         yaxis_title="Доля пар, %",
         yaxis_range=[0, 96],
     )
-    st.plotly_chart(fig_ho, width="stretch")
+    st.plotly_chart(_dash_fix(fig_ho), width="stretch")
 
 with h_col2:
     ho_disp = ho[["label", "n_pairs", "handover_rate", "same_resource_rate"]].copy()
@@ -156,14 +229,14 @@ with w_col1:
     )
     fig_load.update_layout(
         title=(
-            f"Топ-15 сотрудников по активным часам (медиана по штату: "
+            f"Топ-15 сотрудников по активным часам<br>(медиана по штату: "
             f"{m['human_events_per_resource_p50']:.0f} соб., p95: {m['human_events_per_resource_p95']:.0f})"
         ),
         xaxis_title="Суммарное активное время за год, часов",
         xaxis_range=[0, top_active["active_h"].max() * 1.32],
     )
     fig_load.update_yaxes(autorange="reversed")
-    st.plotly_chart(fig_load, width="stretch")
+    st.plotly_chart(_dash_fix(fig_load), width="stretch")
 
 with w_col2:
     top_we = (
@@ -191,12 +264,12 @@ with w_col2:
         legend_top=False,
     )
     fig_we.update_layout(
-        title="Топ-15 сотрудников (≥5 000 событий) по доле работы в Сб–Вс",
+        title="Топ-15 сотрудников (≥5 000 событий)<br>по доле работы в Сб–Вс",
         xaxis_title="Доля событий сотрудника в выходные, %",
         xaxis_range=[0, top_we["weekend_share"].max() * 130.0],
     )
     fig_we.update_yaxes(autorange="reversed")
-    st.plotly_chart(fig_we, width="stretch")
+    st.plotly_chart(_dash_fix(fig_we), width="stretch")
 
 rp_disp = rp.head(20).copy()
 rp_disp["Тип"] = rp_disp["is_system"].map(
@@ -230,11 +303,4 @@ st.dataframe(
     ),
     width="stretch",
     hide_index=True,
-)
-
-ui.caveat(
-    f"1) Высокий E1 (**{m['e1_segments'] * 100:.2f}%**) отражает работу общей командной очереди (пула операторов и андеррайтеров), "
-    "а не обязательно «хаотичную переброску»: без эксперимента нельзя утверждать, что закрепление заявки за одним человеком ускорит клиентский ответ. "
-    f"2) Разделяйте вечернюю смену колл-центра (после 18:00 работают люди) и глубокую ночь (22:00–06:00 по Амстердаму, где "
-    f"**{m['night_system_share'] * 100:.2f}%** всех событий создаёт пакетный конвейер `User_1`, а доля ночных событий у людей равна лишь **{m['night_human_event_rate'] * 100:.3f}%**)."
 )
