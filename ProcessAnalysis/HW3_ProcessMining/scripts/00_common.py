@@ -49,7 +49,12 @@ def _parse_hhmm(value: str) -> float:
 # events
 # ---------------------------------------------------------------------------
 def standardize_events(df: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
-    """Add canonical case_id/activity/ts/resource/lifecycle/origin columns."""
+    """Add canonical case_id/activity/ts/resource/lifecycle/origin columns.
+
+    Supports external logs that only provide the 5 core fields
+    (case_id, activity, ts, resource, lifecycle) by inferring origin from
+    configured instant_marker_prefixes when the origin column is absent.
+    """
     cols = cfg["columns"]
     out = df.copy()
     out["case_id"] = out[cols["case_id"]].astype(str)
@@ -57,7 +62,15 @@ def standardize_events(df: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
     out["ts"] = pd.to_datetime(out[cols["ts"]], utc=True)
     out["resource"] = out[cols["resource"]].astype(str)
     out["lifecycle"] = out[cols["lifecycle"]].astype(str)
-    out["origin"] = out[cols["origin"]].astype(str)
+    origin_col = cols.get("origin", "EventOrigin")
+    if origin_col in out.columns:
+        out["origin"] = out[origin_col].astype(str)
+    else:
+        prefixes = tuple(cfg["instances"]["instant_marker_prefixes"])
+        wf_origin = cfg["instances"]["source_origin"]
+        out["origin"] = np.where(
+            out["activity"].str.startswith(prefixes), "Marker", wf_origin
+        )
     return out
 
 

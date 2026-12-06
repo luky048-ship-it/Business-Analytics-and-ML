@@ -2,31 +2,48 @@
   "schema_version": 1,
   "timezone": "Europe/Amsterdam",
   "working_window": {
-    "weekdays": [
-      0,
-      1,
-      2,
-      3,
-      4
-    ],
+    "weekdays": [0, 1, 2, 3, 4],
     "start": "08:00",
     "end": "18:00",
-    "note": "Пн-Пт 08:00-18:00 по Europe/Amsterdam; считается точное пересечение интервалов, не флаг часа события"
+    "night_hours": [0, 1, 2, 3, 4, 5, 22, 23],
+    "weekend_weekdays": [5, 6],
+    "note": "Пн–Пт 08:00–18:00 по Europe/Amsterdam; считается точное пересечение интервалов, не флаг часа события"
   },
-  "terminal_states": [
-    "A_Pending",
-    "A_Cancelled",
-    "A_Denied"
-  ],
-  "system_resources": [
-    "User_1"
-  ],
+  "terminal_states": ["A_Pending", "A_Cancelled", "A_Denied"],
+  "system_resources": ["User_1"],
   "offer_conversation_gap_h": 8,
   "sla_first_contact_h": null,
   "sla_status": "not_fixed_pending_decision_protocol",
   "inactive_close_days": 21,
   "sample_cases_n": 400,
   "sample_seed": 42,
+  "showcase_cases": [
+    {
+      "case_id": "Application_968189026",
+      "tag": "Быстрый отказ",
+      "description": "10 событий, мгновенный отказ A_Denied (~3.4 мин)"
+    },
+    {
+      "case_id": "Application_561182430",
+      "tag": "Глубокая переделка",
+      "description": "147 событий, 9 экземпляров W_Validate application, исход A_Pending"
+    },
+    {
+      "case_id": "Application_1000086665",
+      "tag": "Выброшенная работа (ate_abort)",
+      "description": "W_Complete application завершён через ate_abort, затем A_Cancelled"
+    },
+    {
+      "case_id": "Application_287203067",
+      "tag": "Максимум мультиоффера (10)",
+      "description": "10 офферов O_Create Offer в одной заявке, 134 события"
+    },
+    {
+      "case_id": "Application_1259391556",
+      "tag": "Цензурированный (без решения)",
+      "description": "61 событие, 97.8 суток без терминального статуса"
+    }
+  ],
   "columns": {
     "case_id": "case_id",
     "activity": "activity",
@@ -77,6 +94,7 @@
   },
   "activities": {
     "application_create": "A_Create Application",
+    "application_accepted": "A_Accepted",
     "offer_create": "O_Create Offer",
     "offer_sent_prefix": "O_Sent",
     "offer_returned": "O_Returned",
@@ -93,22 +111,12 @@
     "complete": "complete",
     "ate_abort": "ate_abort",
     "withdraw": "withdraw",
-    "active": [
-      "start",
-      "resume"
-    ],
-    "closure": [
-      "complete",
-      "ate_abort",
-      "withdraw"
-    ]
+    "active": ["start", "resume"],
+    "closure": ["complete", "ate_abort", "withdraw"]
   },
   "instances": {
     "source_origin": "Workflow",
-    "instant_marker_prefixes": [
-      "A_",
-      "O_"
-    ]
+    "instant_marker_prefixes": ["A_", "O_"]
   },
   "wait_kind": {
     "values": [
@@ -121,37 +129,21 @@
       "after_complete"
     ],
     "labels": {
-      "system_cycle": "системный такт",
-      "marker_gap": "зазор между маркерами",
-      "active_work": "активная работа",
-      "wait_employee": "ожидание сотрудника",
-      "wait_client_call": "ожидание клиента (звонок)",
-      "pause_other": "пауза прочей задачи",
-      "after_complete": "переход после завершения задачи"
+      "system_cycle": "Системный такт",
+      "marker_gap": "Зазор между маркерами",
+      "active_work": "Активная работа человека",
+      "wait_employee": "Ожидание сотрудника (после schedule)",
+      "wait_client_call": "Ожидание клиента (цикл звонков)",
+      "pause_other": "Пауза прочей задачи (документы / проверка)",
+      "after_complete": "Переход после завершения задачи"
     },
     "rule": "по левому событию интервала; порядок: system_cycle -> marker_gap -> active_work -> wait_employee -> wait_client_call -> pause_other -> after_complete",
-    "call_activities": [
-      "W_Call after offers",
-      "W_Call incomplete files"
-    ],
-    "marker_prefixes": [
-      "A_",
-      "O_"
-    ],
-    "active_lifecycles": [
-      "start",
-      "resume"
-    ],
+    "call_activities": ["W_Call after offers", "W_Call incomplete files"],
+    "marker_prefixes": ["A_", "O_"],
+    "active_lifecycles": ["start", "resume"],
     "employee_wait_lifecycle": "schedule",
-    "client_wait_lifecycles": [
-      "suspend",
-      "ate_abort"
-    ],
-    "pause_lifecycles": [
-      "suspend",
-      "ate_abort",
-      "withdraw"
-    ],
+    "client_wait_lifecycles": ["suspend", "ate_abort"],
+    "pause_lifecycles": ["suspend", "ate_abort", "withdraw"],
     "complete_lifecycle": "complete"
   },
   "offers": {
@@ -160,24 +152,13 @@
       "rapid_repeat": "rapid_repeat",
       "delayed_repeat": "delayed_repeat"
     },
-    "selected_true_values": [
-      true,
-      "True"
-    ],
-    "accepted_true_values": [
-      true,
-      "True"
-    ],
+    "selected_true_values": [true, "True"],
+    "accepted_true_values": [true, "True"],
     "credit_score_skip_value": 0,
     "preceded_by_return_definition": "между предыдущим O_Create Offer (или t0) и текущим есть O_Returned"
   },
   "variants": {
-    "top_n": [
-      5,
-      20,
-      100,
-      500
-    ],
+    "top_n": [5, 20, 100, 500],
     "pareto_cum_share": 0.8
   },
   "dfg": {
@@ -200,123 +181,108 @@
     "flow_efficiency": "active_s / lead_decision_s, только нецензурированные; active_s — объединение человеческих сегментов start/resume, обрезанное по t_decision (не сумма: параллельные задачи не двоятся)",
     "active_s_case": "объединение интервалов start/resume в кейсе, обрезанное по t_decision; используется для flow_efficiency",
     "active_s_instance": "сумма сегментов внутри экземпляра; сегменты одного экземпляра не пересекаются",
-    "wait_employee": "t_first_start - t_schedule по экземплярам; интервальная доля wait_employee близка к нулю, потому что schedule почти всегда сразу перекрывается маркером — это артефакт классификации, а не отсутствие очереди; реальная очередь — отдельная перекрывающаяся мера sum(queue_s) по экземплярам, медиана 1.61 ч на кейс",
+    "wait_employee": "t_first_start - t_schedule по экземплярам; интервальная доля wait_employee близка к нулю, потому что schedule почти всегда сразу перекрывается маркером — это артефакт классификации, а не отсутствие очереди; реальная очередь — отдельная перекрывающаяся мера sum(queue_s) по экземплярам",
+    "queue_sum": "сумма queue_s по экземплярам кейса (перекрывающаяся мера, не складывать с интервальной декомпозицией)",
     "wait_client_call": "интервалы после suspend/ate_abort звонковых активностей до следующего события кейса; нижняя граница ожидания клиента, так как pause_other (приостановленные незвонковые задачи, часть — ожидание документов) сюда не входит",
-    "queue_sum": "сумма queue_s по экземплярам кейса (перекрывающаяся мера, не складывать с интервальной декомпозицией); медиана 1.61 ч",
     "e1": "доля смен исполнителя между соседними человеческими сегментами start/resume",
     "e1_naive": "доля смен исполнителя между соседними человеческими событиями (контрпример)",
     "selected_conversion": "доля кейсов, где хотя бы один оффер Selected == True",
     "accepted": "per-offer Accepted; не конверсия и не смешивать с Selected",
     "sojourn_case": "первое -> последнее событие активности в кейсе",
     "sojourn_instance": "t_schedule -> t_end экземпляра",
-    "first_contact_followup": "первый resume W_Call after offers после O_Sent; initial start не считать контактом, так как он создаётся автоматически при отправке оффера",
+    "first_contact_followup": "второе активное событие (start/resume) W_Call after offers после первого O_Sent*; первичный start не считать контактом, так как он создаётся автоматически при отправке оффера",
     "cancel_after_call": "доля отмен, которым непосредственно предшествовал обзвон: строгий переход W_Call after offers -> A_Cancelled; медиана последнего интервала перед отменой — отдельное поле, не время в цикле обзвона",
     "queue_without_closure": "экземпляр без события closure (complete/ate_abort/withdraw); отдельно never_started и started_no_closure"
+  },
+  "decision_protocol": {
+    "addressee": "Владелец процесса кредитной заявки, руководитель операционного подразделения",
+    "owner": "Владелец процесса кредитной заявки",
+    "finding": "Заявка живёт медианно ~19 суток при ~25 минутах реальной человеческой работы: ≥71.2% времени уходит на ожидание ответа клиента после звонков, первый старт обзвона запускается автоматически вместе с отправкой оффера, а повторный контакт (follow-up) работает по жёсткому системному таймеру «+4 календарных дня с переносом воскресенья на понедельник» (85.2% попаданий), а не по человеческому SLA.",
+    "proposed_change": "1) Перевести управление повторным контактом после оффера из контроля персонала в реконфигурацию системного таймера ожидания и каналов напоминаний (через контролируемый A/B-эксперимент). 2) Ввести учётное правило автоматического закрытия неактивных заявок через 21 сутки без событий для разгрузки WIP и прекращения бесплодного удержания пула.",
+    "verification": "Пилотный A/B-эксперимент на таймере follow-up (например, +2 сут + авто-напоминание против текущих +4 сут) с контролем конверсии Selected; для воспроизводимости текущих цифр — запуск фрагментов из VERIFY.md поверх events.parquet и полный перезапуск scripts/02_silver.py -> 03_cases.py -> 04_gold.py.",
+    "assumptions": [
+      "Ассоциация, не причинный эффект: журнал наблюдательный, рандомизированного эксперимента в данных 2016 года нет.",
+      "Раннее закрытие через 21 сутки неактивности — изменение правила учёта и управления очередью (WIP), а не ускорение выдачи; сокращение правого хвоста lead_decision следует по построению.",
+      "Медиана lead_decision всего пула при правиле 21 суток не меняется (сдвиг p50 = 0.0 ч), так как все затронутые отмены лежат правее медианы; выигрыш сосредоточен в хвосте (p75/p90) и в объёме незавершённых заявок (WIP).",
+      "Конверсия по Selected при закрытии заявок, завершившихся A_Cancelled после ≥21 суток полной тишины, принята неизменной (ретроспективная верхняя граница по отменённым кейсам).",
+      "Эффект сокращения таймера первого follow-up (+4 дня -> раньше) из исторического лога не идентифицируется из-за отсутствия естественной вариации таймера — требуется полевой эксперимент."
+    ]
   },
   "scenario_assumptions": {
     "note": "ассоциация, не эффект; данные наблюдательные, эксперимента нет",
     "early_close": {
       "status": "accounting_rule_change",
-      "rule": "кейс без событий inactive_close_days после последнего события закрывается",
-      "what_changes": "правило учёта, а не улучшение процесса",
-      "measurable_effect": "снижение WIP и числа бесплодных попыток дозвона; конверсия не меняется; медиана lead_decision не меняется (delta p50 0.0)",
-      "lead_time_note": "проверено квантилями: затронуто 7787/31411 (24.8% нецензурированных), min до 554.9 ч > p50 457.6 ч и min после 504.1 ч > p50 — все затронутые остаются выше медианы; эффект в хвосте: p75 -114.9 ч, p90 -52.1 ч, p95 -40.9 ч; сокращение хвоста получается по построению и не является эффектом улучшения",
-      "verified": {
-        "affected": 7787,
-        "affected_share_noncen": 0.2479,
-        "min_before_h": 554.9,
-        "min_after_h": 504.1,
-        "global_p50_h": 457.6,
-        "delta_p50_h": 0.0,
-        "delta_p75_h": 114.85,
-        "delta_p90_h": 52.07,
-        "delta_p95_h": 40.92
-      }
+      "status_ru": "Изменение правила учёта и очистки WIP (не причинный эффект ускорения)",
+      "rule": "кейс без событий inactive_close_days после последнего события перед A_Cancelled закрывается автоматически на пороге неактивности",
+      "what_changes": "правило учёта и объём открытого WIP, а не скорость прохождения живых сделок",
+      "measurable_effect": "снижение WIP (кейсо-суток висящих заявок) и отсечение хвоста ожидания p75/p90 без сдвига медианы p50 (delta p50 = 0.0 ч); конверсия Selected не меняется",
+      "lead_time_note": "проверено квантилями: затронуто 7787/31411 (24.8% нецензурированных, 74.7% отмен), min до 554.9 ч > p50 457.6 ч и min после 504.1 ч > p50 — все затронутые остаются выше медианы; эффект в хвосте: p75 -114.9 ч, p90 -52.1 ч, p95 -40.9 ч"
     },
     "early_contact": {
       "status": "not_identifiable",
-      "reason": "follow-up после оффера — фиксированный таймер 4 календарных дня с переносом воскресенья на понедельник; наблюдательные данные не идентифицируют причинный эффект изменения таймера",
-      "recommendation": "нужен эксперимент",
+      "status_ru": "Не идентифицируется на исторических данных (нужен A/B-эксперимент)",
+      "reason": "follow-up после оффера — фиксированный таймер +4 календарных дня с переносом воскресенья на понедельник (85.24% точных попаданий по календарным датам Амстердама); наблюдательные данные не позволяют отделить эффект изменения таймера от отбора клиентов",
+      "recommendation": "провести контролируемый A/B-эксперимент с настройкой таймера follow-up и авто-напоминанием",
       "off_rule_share": 0.1476,
-      "off_rule_breakdown": "ранний ручной контакт 502 кейса (2.0% follow-up: -5д 5, -4д 186, -3д 37, -2д 135, -1д 139); сдвиг +1 день 1866; сдвиг +2 дня 921; длинный хвост >=3 дней 423; всего вне правила 3712/25142",
-      "conclusion": "нарушения систематические (переполнение пика понедельника, пропуск воскресенья, праздники), а не разброс человеческого SLA; таймер подтверждается; сравнение дат календарное naive (DST-safe), tz-aware midnight == давало ложные 310 вне правила на переходе CEST->CET",
       "on_rule_share": 0.8524,
-      "history": "до DST-фикса: off_rule 0.173 / on_rule 0.826 (20773/25142); после перехода на календарные даты: off 0.1476 / on 0.8524 (21430/25142); старое значение оставлено в notes.md"
+      "off_rule_breakdown": "ранний ручной контакт 502 кейса (2.0% follow-up); сдвиг +1 день 1866 (переполнение понедельника на вторник); сдвиг +2 дня 921 (суббота -> понедельник); хвост >=3 дней 423; всего вне правила 3712/25142",
+      "conclusion": "нарушения систематические (пик понедельника, пропуск воскресенья, праздничные окна), а не разброс человеческого SLA"
     }
   },
   "kpi": {
     "lead_decision": {
-      "definition": "p50/p95 lead_decision по нецензурированным кейсам",
+      "title": "1. Время до решения (lead_decision)",
+      "definition": "Медиана (p50) и 95-й перцентиль (p95) времени от первого события заявки до первого терминального статуса по нецензурированным кейсам.",
       "direction": "lower_is_better",
       "threshold_source": "assumed",
       "threshold_status": "not_agreed_with_process_owner",
-      "target": {
-        "p50_h": 432,
-        "p95_h": 960
-      },
-      "warning": {
-        "p50_h": 480,
-        "p95_h": 1080
-      },
-      "action": "разобрать ожидание клиента и правило follow-up; для хвоста — раннее закрытие"
+      "target": {"p50_h": 432, "p95_h": 960},
+      "warning": {"p50_h": 480, "p95_h": 1080},
+      "action": "Сокращать ожидание ответа клиента после оффера (эксперимент с таймером и напоминаниями); правый хвост чистить правилом закрытия неактивных заявок."
     },
     "flow_efficiency": {
-      "definition": "p50 active_s / lead_decision_s по нецензурированным кейсам",
+      "title": "2. Эффективность потока (flow_efficiency)",
+      "definition": "Медиана отношения активного времени человека (объединение интервалов start/resume до t_decision) ко времени до решения по нецензурированным кейсам.",
       "direction": "higher_is_better",
       "threshold_source": "assumed",
       "threshold_status": "not_agreed_with_process_owner",
       "target": 0.002,
       "warning": 0.001,
-      "action": "сократить переключения и ожидание, проверить передачу работы"
+      "action": "Убирать календарные простои между касаниями и лишние передачи работы между сотрудниками (E1)."
     },
     "wait_split": {
-      "definition": "медианные доли wait_client_call (нижняя граница ожидания клиента) и wait_employee (артефакт ~0, не трактовать) в lead_decision по интервальной декомпозиции плюс отдельная перекрывающаяся мера очереди sum(queue_s), медиана 1.61 ч",
-      "ui_prohibition": "запрещено формулировать «ожидание сотрудника отсутствует»; корректно: «интервальная доля wait_employee близка к нулю, потому что schedule перекрывается маркером; очередь измеряется отдельно по экземплярам»",
+      "title": "3. Разделение ожидания: клиент vs очередь",
+      "definition": "Нижняя граница доли ожидания клиента (wait_client_call в фонде lead_decision; интервальная доля wait_employee ≈ 0% — артефакт перекрытия schedule маркером) + отдельная мера внутренней очереди sum(queue_s) по экземплярам.",
+      "direction": {"wait_employee_share": "lower_is_better", "wait_client_share": "lower_is_better"},
       "wait_client_call_is_lower_bound": true,
-      "direction": {
-        "wait_employee_share": "lower_is_better",
-        "wait_client_share": "lower_is_better"
-      },
+      "ui_prohibition": "Запрещено формулировать «ожидание сотрудника отсутствует»; корректно: интервальная доля wait_employee ≈ 0% из-за мгновенного перекрытия schedule маркером, а реальная очередь измеряется отдельно по экземплярам (sum(queue_s)).",
       "threshold_source": "assumed",
       "threshold_status": "not_agreed_with_process_owner",
-      "target": {
-        "wait_employee_share": 0.01,
-        "wait_client_share": 0.6
-      },
-      "warning": {
-        "wait_employee_share": 0.02,
-        "wait_client_share": 0.7
-      },
-      "action": "SLA/follow-up и напоминания; не складывать с очередью по экземплярам"
+      "target": {"wait_employee_share": 0.01, "wait_client_share": 0.60},
+      "warning": {"wait_employee_share": 0.02, "wait_client_share": 0.70},
+      "action": "Перенастраивать таймер ожидания клиента и напоминания; внутреннюю очередь контролировать отдельно по экземплярам W_Handle leads и W_Complete application."
     },
     "selected_conversion": {
-      "definition": "доля кейсов, где хотя бы один оффер Selected == True",
+      "title": "4. Конверсия заявки (Selected)",
+      "definition": "Доля заявок (кейсов), в которых хотя бы один созданный оффер подписан и выбран клиентом (Selected == True); флаг Accepted считается отдельно и не смешивается.",
       "direction": "higher_is_better",
       "threshold_source": "assumed",
       "threshold_status": "not_agreed_with_process_owner",
-      "target": 0.7,
+      "target": 0.70,
       "warning": 0.65,
-      "action": "проверить мультиоффер и качество оффера; Accepted не смешивать"
+      "action": "Контролировать конверсию по Selected в разрезе числа офферов при любых изменениях политики контакта."
     },
     "cancel_after_call": {
-      "definition": "доля отмен, которым непосредственно предшествовал обзвон (строгий переход W_Call after offers -> A_Cancelled 0.8186), и медиана последнего интервала перед отменой; широкое 'любой звонок до отмены' 0.9895 — справочный фон, не находка",
-      "direction": {
-        "share": "lower_is_better",
-        "median_last_interval_h": "lower_is_better"
-      },
+      "title": "5. Отмены после обзвона и тишина перед отменой",
+      "definition": "Доля отмен A_Cancelled со строгим прямым переходом W_Call after offers -> A_Cancelled и медиана последнего интервала тишины перед отменой (широкий показатель «любой звонок до отмены» — справочный фон).",
+      "direction": {"share": "lower_is_better", "median_last_interval_h": "lower_is_better"},
+      "sensitivity_wide_is_reference": true,
+      "sensitivity_wide_note": "Широкое условие «был любой звонок до отмены» (98.95%) отражает базовую частоту W_Call after offers в 99.53% заявок и приводится только справочно.",
       "threshold_source": "assumed",
       "threshold_status": "not_agreed_with_process_owner",
-      "target": {
-        "share": 0.8,
-        "median_last_interval_h": 504
-      },
-      "warning": {
-        "share": 0.85,
-        "median_last_interval_h": 600
-      },
-      "action": "правило раннего закрытия неактивных заявок; медиана — диагностика, не цель",
-      "sensitivity_wide_is_reference": true,
-      "sensitivity_wide_note": "широкое 'был любой звонок до отмены' 0.9895 — фон: W_Call есть в 99.53% кейсов (31362/31509); в UI только справочно, рядом со строгим 0.8186 не ставить как равнозначную метрику"
+      "target": {"share": 0.80, "median_last_interval_h": 504},
+      "warning": {"share": 0.85, "median_last_interval_h": 600},
+      "action": "Вводить правило автоматического закрытия неактивных заявок (21 сутки тишины) для освобождения WIP."
     }
   }
 }

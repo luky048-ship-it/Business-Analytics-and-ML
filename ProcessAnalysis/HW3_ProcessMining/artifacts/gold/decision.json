@@ -1,37 +1,60 @@
 {
-  "addressee": "process owner, head of operations",
+  "addressee": "Владелец процесса кредитной заявки, руководитель операционного подразделения",
   "assumptions": [
-    "association, not effect; observational data, no experiment",
-    "early close is an accounting rule change; lead reduction follows by construction",
-    "conversion unchanged under early close"
+    "Ассоциация, не причинный эффект: журнал наблюдательный, рандомизированного эксперимента в данных 2016 года нет.",
+    "Раннее закрытие через 21 сутки неактивности — изменение правила учёта и управления очередью (WIP), а не ускорение выдачи; сокращение правого хвоста lead_decision следует по построению.",
+    "Медиана lead_decision всего пула при правиле 21 суток не меняется (сдвиг p50 = 0.0 ч), так как все затронутые отмены лежат правее медианы; выигрыш сосредоточен в хвосте (p75/p90) и в объёме незавершённых заявок (WIP).",
+    "Конверсия по Selected при закрытии заявок, завершившихся A_Cancelled после ≥21 суток полной тишины, принята неизменной (ретроспективная верхняя граница по отменённым кейсам).",
+    "Эффект сокращения таймера первого follow-up (+4 дня -> раньше) из исторического лога не идентифицируется из-за отсутствия естественной вариации таймера — требуется полевой эксперимент."
   ],
-  "finding": "application lives ~19 days with minutes of real work; follow-up after offer is a fixed +4 calendar day timer, not human SLA",
-  "owner": "process owner",
+  "finding": "Заявка живёт медианно ~19 суток при ~25 минутах реальной человеческой работы: ≥71.2% времени уходит на ожидание ответа клиента после звонков, первый старт обзвона запускается автоматически вместе с отправкой оффера, а повторный контакт (follow-up) работает по жёсткому системному таймеру «+4 календарных дня с переносом воскресенья на понедельник» (85.2% попаданий), а не по человеческому SLA.",
+  "owner": "Владелец процесса кредитной заявки",
   "proof": {
+    "active_union_p50_min": 25.31771666666667,
+    "call_after_initial_start_auto_share": 0.9998086856705567,
+    "cancel_after_call_cases": 8539,
     "cancel_after_call_median_h": 640.9287613888889,
     "cancel_after_call_share": 0.8186175822068833,
     "flow_efficiency_p50": 0.0010877930240688182,
     "followup_on_rule_share": 0.8523586031341978,
     "followup_p50_h": 95.835205,
     "lead_decision_p50_h": 457.62436194444444,
+    "lead_decision_p95_h": 1013.7290759722223,
+    "no_followup_cases": 6220,
+    "queue_sum_median_h": 1.613064722222222,
+    "selected_conversion": 0.6908502332666857,
+    "wait_pause_other_share": 0.1343077057289774,
     "wait_wait_client_call_share": 0.7123342782351839
   },
-  "proposed_change": "reconfigure the waiting rule after offer and close inactive applications after 21 days without events",
+  "proposed_change": "1) Перевести управление повторным контактом после оффера из контроля персонала в реконфигурацию системного таймера ожидания и каналов напоминаний (через контролируемый A/B-эксперимент). 2) Ввести учётное правило автоматического закрытия неактивных заявок через 21 сутки без событий для разгрузки WIP и прекращения бесплодного удержания пула.",
   "scenario_early_close": {
     "affected": 7787,
     "affected_share": 0.7465247819001054,
-    "conversion_note": "conversion unchanged",
+    "affected_share_noncen": 0.24790678424755658,
+    "conversion_note": "Конверсия Selected не меняется (затрагиваются только заявки, завершившиеся A_Cancelled после ≥21 суток полной тишины)",
     "lead_delta_p50_h": 0.0,
+    "lead_delta_p75_h": 114.8505141666667,
+    "lead_delta_p90_h": 52.072622222222435,
+    "lead_delta_p95_h": 40.91508569444454,
     "median_saving_h": 139.66047805555547,
     "new_lead_p50_h": 457.62436194444444,
+    "new_lead_p75_h": 640.9112075,
+    "new_lead_p90_h": 787.6157327777777,
+    "new_lead_p95_h": 972.8139902777777,
     "status": "accounting_rule_change",
+    "status_ru": "Изменение правила учёта и очистки WIP (не причинный эффект ускорения)",
     "threshold_d": 21.0,
+    "total_saving_d": 45064.64604597222,
     "total_saving_h": 1081551.5051033334
   },
   "scenario_early_contact": {
+    "followup_off_rule_share": 0.14764139686580224,
     "followup_on_rule_share": 0.8523586031341978,
-    "recommendation": "experiment needed",
-    "status": "not_identifiable"
+    "followup_p50_h": 95.835205,
+    "reason": "follow-up после оффера — фиксированный таймер +4 календарных дня с переносом воскресенья на понедельник (85.24% точных попаданий по календарным датам Амстердама); наблюдательные данные не позволяют отделить эффект изменения таймера от отбора клиентов",
+    "recommendation": "провести контролируемый A/B-эксперимент с настройкой таймера follow-up и авто-напоминанием",
+    "status": "not_identifiable",
+    "status_ru": "Не идентифицируется на исторических данных (нужен A/B-эксперимент)"
   },
-  "verification": "re-run VERIFY.md fragments on events.parquet; re-run scripts/02_silver.py and 03_cases.py and 04_gold.py"
+  "verification": "Пилотный A/B-эксперимент на таймере follow-up (например, +2 сут + авто-напоминание против текущих +4 сут) с контролем конверсии Selected; для воспроизводимости текущих цифр — запуск фрагментов из VERIFY.md поверх events.parquet и полный перезапуск scripts/02_silver.py -> 03_cases.py -> 04_gold.py."
 }

@@ -1,14 +1,15 @@
 {
   "cancel_after_call": {
-    "action": "правило раннего закрытия неактивных заявок; медиана — диагностика, не цель",
-    "definition": "доля отмен, которым непосредственно предшествовал обзвон (строгий переход W_Call after offers -> A_Cancelled 0.8186), и медиана последнего интервала перед отменой; широкое 'любой звонок до отмены' 0.9895 — справочный фон, не находка",
+    "action": "Вводить правило автоматического закрытия неактивных заявок (21 сутки тишины) для освобождения WIP.",
+    "cases": 8539,
+    "definition": "Доля отмен A_Cancelled со строгим прямым переходом W_Call after offers -> A_Cancelled и медиана последнего интервала тишины перед отменой (широкий показатель «любой звонок до отмены» — справочный фон).",
     "direction": {
       "median_last_interval_h": "lower_is_better",
       "share": "lower_is_better"
     },
     "median_last_interval_h": 640.9287613888889,
     "sensitivity_wide_is_reference": true,
-    "sensitivity_wide_note": "широкое 'был любой звонок до отмены' 0.9895 — фон: W_Call есть в 99.53% кейсов (31362/31509); в UI только справочно, рядом со строгим 0.8186 не ставить как равнозначную метрику",
+    "sensitivity_wide_note": "Широкое условие «был любой звонок до отмены» (98.95%) отражает базовую частоту W_Call after offers в 99.53% заявок и приводится только справочно.",
     "sensitivity_wide_share": 0.9894545105934235,
     "share": 0.8186175822068833,
     "target": {
@@ -17,24 +18,28 @@
     },
     "threshold_source": "assumed",
     "threshold_status": "not_agreed_with_process_owner",
+    "title": "5. Отмены после обзвона и тишина перед отменой",
     "warning": {
       "median_last_interval_h": 600,
       "share": 0.85
     }
   },
   "flow_efficiency": {
-    "action": "сократить переключения и ожидание, проверить передачу работы",
-    "definition": "p50 active_s / lead_decision_s по нецензурированным кейсам",
+    "action": "Убирать календарные простои между касаниями и лишние передачи работы между сотрудниками (E1).",
+    "active_p50_min": 25.31771666666667,
+    "definition": "Медиана отношения активного времени человека (объединение интервалов start/resume до t_decision) ко времени до решения по нецензурированным кейсам.",
     "direction": "higher_is_better",
+    "mean": 0.0045704061417391,
     "p50": 0.0010877930240688182,
     "target": 0.002,
     "threshold_source": "assumed",
     "threshold_status": "not_agreed_with_process_owner",
+    "title": "2. Эффективность потока (flow_efficiency)",
     "warning": 0.001
   },
   "lead_decision": {
-    "action": "разобрать ожидание клиента и правило follow-up; для хвоста — раннее закрытие",
-    "definition": "p50/p95 lead_decision по нецензурированным кейсам",
+    "action": "Сокращать ожидание ответа клиента после оффера (эксперимент с таймером и напоминаниями); правый хвост чистить правилом закрытия неактивных заявок.",
+    "definition": "Медиана (p50) и 95-й перцентиль (p95) времени от первого события заявки до первого терминального статуса по нецензурированным кейсам.",
     "direction": "lower_is_better",
     "p50_h": 457.62436194444444,
     "p95_h": 1013.7290759722223,
@@ -44,33 +49,48 @@
     },
     "threshold_source": "assumed",
     "threshold_status": "not_agreed_with_process_owner",
+    "title": "1. Время до решения (lead_decision)",
     "warning": {
       "p50_h": 480,
       "p95_h": 1080
     }
   },
   "selected_conversion": {
-    "action": "проверить мультиоффер и качество оффера; Accepted не смешивать",
-    "definition": "доля кейсов, где хотя бы один оффер Selected == True",
+    "accepted_case_share": 0.7303944904630423,
+    "action": "Контролировать конверсию по Selected в разрезе числа офферов при любых изменениях политики контакта.",
+    "definition": "Доля заявок (кейсов), в которых хотя бы один созданный оффер подписан и выбран клиентом (Selected == True); флаг Accepted считается отдельно и не смешивается.",
     "direction": "higher_is_better",
     "target": 0.7,
     "threshold_source": "assumed",
     "threshold_status": "not_agreed_with_process_owner",
+    "title": "4. Конверсия заявки (Selected)",
     "value": 0.6908502332666857,
     "warning": 0.65
   },
   "wait_split": {
-    "action": "SLA/follow-up и напоминания; не складывать с очередью по экземплярам",
-    "definition": "медианные доли wait_client_call (нижняя граница ожидания клиента) и wait_employee (артефакт ~0, не трактовать) в lead_decision по интервальной декомпозиции плюс отдельная перекрывающаяся мера очереди sum(queue_s), медиана 1.61 ч",
+    "action": "Перенастраивать таймер ожидания клиента и напоминания; внутреннюю очередь контролировать отдельно по экземплярам W_Handle leads и W_Complete application.",
+    "definition": "Нижняя граница доли ожидания клиента (wait_client_call в фонде lead_decision; интервальная доля wait_employee ≈ 0% — артефакт перекрытия schedule маркером) + отдельная мера внутренней очереди sum(queue_s) по экземплярам.",
     "direction": {
       "wait_client_share": "lower_is_better",
       "wait_employee_share": "lower_is_better"
     },
+    "pause_other_share": 0.1343077057289774,
     "queue_sum_median_h": 1.613064722222222,
+    "queue_sum_p90_h": 43.62564166666667,
+    "target": {
+      "wait_client_share": 0.6,
+      "wait_employee_share": 0.01
+    },
     "threshold_source": "assumed",
     "threshold_status": "not_agreed_with_process_owner",
-    "ui_prohibition": "запрещено формулировать «ожидание сотрудника отсутствует»; корректно: «интервальная доля wait_employee близка к нулю, потому что schedule перекрывается маркером; очередь измеряется отдельно по экземплярам»",
+    "title": "3. Разделение ожидания: клиент vs очередь",
+    "ui_prohibition": "Запрещено формулировать «ожидание сотрудника отсутствует»; корректно: интервальная доля wait_employee ≈ 0% из-за мгновенного перекрытия schedule маркером, а реальная очередь измеряется отдельно по экземплярам (sum(queue_s)).",
+    "wait_client_call_median_share": 0.7425689523039525,
     "wait_client_call_share": 0.7123342782351839,
-    "wait_employee_share": 6.756237885752129e-09
+    "wait_employee_share": 6.756237885752129e-09,
+    "warning": {
+      "wait_client_share": 0.7,
+      "wait_employee_share": 0.02
+    }
   }
 }
