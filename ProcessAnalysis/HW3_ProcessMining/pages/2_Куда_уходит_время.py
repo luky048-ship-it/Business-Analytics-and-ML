@@ -38,7 +38,7 @@ def _dash_fix(fig):
                 font_size=11,
             )
         )
-        mb = max(mb, 100)
+        mb = max(mb, 110)
     if lay.margin.r and lay.margin.r > 40:
         fig.update_layout(margin=dict(r=40))
     horiz = any(getattr(t, "orientation", None) == "h" for t in fig.data) or any(
@@ -149,59 +149,63 @@ clocks_df = pd.DataFrame(
     ]
 )
 
-c_clk1, c_clk2 = st.columns([1.05, 1.35], gap="large")
-with c_clk1:
-    plot_clk = clocks_df.iloc[:3]
-    fig_clk = go.Figure()
-    fig_clk.add_trace(
-        go.Bar(
-            name="Обычный срок (медиана), суток",
-            x=plot_clk["Показатель"],
-            y=plot_clk["p50, сут"],
-            marker_color=ui.PALETTE["blue"],
-            text=[f"{v:.2f} сут" for v in plot_clk["p50, сут"]],
-            textposition="outside",
-        )
+plot_clk = clocks_df.iloc[:3].copy()
+short_labels = [
+    "Полная длительность<br>(lead_total)",
+    "До первого решения<br>(lead_decision)",
+    "До первого предложения<br>(O_Sent*)",
+]
+fig_clk = go.Figure()
+fig_clk.add_trace(
+    go.Bar(
+        name="Обычный срок (медиана), суток",
+        x=short_labels,
+        y=plot_clk["p50, сут"],
+        marker_color=ui.PALETTE["blue"],
+        text=[f"{v:.2f} сут" for v in plot_clk["p50, сут"]],
+        textposition="outside",
     )
-    fig_clk.add_trace(
-        go.Bar(
-            name="Длительный срок (95% заявок укладываются), суток",
-            x=plot_clk["Показатель"],
-            y=plot_clk["p95, сут"],
-            marker_color=ui.PALETTE["amber"],
-            text=[f"{v:.2f} сут" for v in plot_clk["p95, сут"]],
-            textposition="outside",
-        )
+)
+fig_clk.add_trace(
+    go.Bar(
+        name="Длительный срок (95% заявок укладываются), суток",
+        x=short_labels,
+        y=plot_clk["p95, сут"],
+        marker_color=ui.PALETTE["amber"],
+        text=[f"{v:.2f} сут" for v in plot_clk["p95, сут"]],
+        textposition="outside",
     )
-    fig_clk = ui.style_fig(fig_clk, height=340)
-    fig_clk.update_layout(
-        margin=dict(t=52, b=64, l=10, r=10),
-        title_font_size=13,
-        legend=dict(
-            orientation="h",
-            yanchor="top",
-            y=-0.16,
-            x=0.5,
-            xanchor="center",
-            font_size=11,
-        ),
-    )
-    fig_clk.update_layout(
-        barmode="group",
-        title=f"Первое предложение клиенту: {m['time_to_offer_p50_h'] / 24:.2f} суток;<br>затем заявка ждёт решения",
-        yaxis_title="Суток",
-        yaxis_range=[0, max(plot_clk["p95, сут"]) * 1.18],
-    )
-    st.plotly_chart(_dash_fix(fig_clk), width="stretch")
-
-with c_clk2:
-    st.dataframe(clocks_df, width="stretch", hide_index=True)
-    st.caption(
-        f"Медиана — середина распределения: у половины заявок срок меньше, у половины больше. "
-        f"Первое предложение отправлено через **{m['time_to_offer_p50_h']:.1f} часа** "
-        f"({m['time_to_offer_p50_h'] / 24:.2f} суток); медианное время до решения — "
-        f"**{m['lead_decision_p50_h'] / 24:.2f} суток**. Значит, основная часть ожидания возникает уже после отправки предложения."
-    )
+)
+fig_clk = ui.style_fig(fig_clk, height=380)
+fig_clk.update_layout(
+    barmode="group",
+    title=f"Первое предложение клиенту: {m['time_to_offer_p50_h'] / 24:.2f} суток; затем заявка ждёт решения",
+    title_font_size=14,
+    yaxis_title="Суток",
+    yaxis_range=[0, max(plot_clk["p95, сут"]) * 1.18],
+    margin=dict(t=56, b=110, l=20, r=20),
+)
+st.plotly_chart(_dash_fix(fig_clk), width="stretch")
+st.info(
+    f"**Пояснение к метрикам:** медиана — середина распределения: у половины заявок срок меньше, у половины больше. "
+    f"Первое предложение отправлено через **{m['time_to_offer_p50_h']:.1f} часа** "
+    f"({m['time_to_offer_p50_h'] / 24:.2f} суток); медианное время до решения — "
+    f"**{m['lead_decision_p50_h'] / 24:.2f} суток**. Значит, основная часть ожидания возникает уже после отправки предложения."
+)
+st.dataframe(
+    clocks_df,
+    width="stretch",
+    hide_index=True,
+    column_config={
+        "Показатель": st.column_config.TextColumn("Показатель", width="medium"),
+        "От начала до": st.column_config.TextColumn("От начала до", width="medium"),
+        "Кого считаем": st.column_config.TextColumn("Кого считаем", width="medium"),
+        "p50, ч": st.column_config.NumberColumn("p50, ч", format="%.2f"),
+        "p50, сут": st.column_config.NumberColumn("p50, сут", format="%.2f"),
+        "p95, сут": st.column_config.NumberColumn("p95, сут", format="%.2f"),
+        "Роль": st.column_config.TextColumn("Роль", width="large"),
+    },
+)
 
 st.divider()
 
