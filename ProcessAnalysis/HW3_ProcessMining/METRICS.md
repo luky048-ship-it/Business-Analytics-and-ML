@@ -1,6 +1,6 @@
 # METRICS.md — единый реестр метрик и определений
 
-Все определения ниже зафиксированы в `config.json` и одинаково применяются в слоях `silver` (`02_silver.py`, `03_cases.py`), `gold` (`04_gold.py`), Streamlit-приложении (`app.py`, `pages/*`), статическом отчёте (`report/index.html`) и протоколе решения (`report/decision_protocol.md`).
+Все определения ниже зафиксированы в `config.json` и одинаково применяются в слоях `silver` (`02_silver.py`, `03_cases.py`), `gold` (`04_gold.py`), Streamlit-приложении (`Главная.py`, `pages/*`), статическом отчёте (`report/index.html`) и протоколе решения (`report/decision_protocol.md`).
 
 ## 1. Три варианта часов заявки (Three Clocks)
 

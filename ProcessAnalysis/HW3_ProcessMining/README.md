@@ -23,7 +23,7 @@ uv run --project ProcessAnalysis python ProcessAnalysis/HW3_ProcessMining/script
 ### 2. Запуск интерактивного Streamlit-приложения
 
 ```bash
-uv run --project ProcessAnalysis streamlit run ProcessAnalysis/HW3_ProcessMining/app.py
+uv run --project ProcessAnalysis streamlit run ProcessAnalysis/HW3_ProcessMining/Главная.py
 ```
 
 ### 3. Автономный режим без сервера (страховка)
@@ -39,7 +39,7 @@ uv run --project ProcessAnalysis streamlit run ProcessAnalysis/HW3_ProcessMining
 
 ```text
 ProcessAnalysis/HW3_ProcessMining/
-├── app.py                        # Главная страница и навигация (читает только gold)
+├── Главная.py                    # Главная страница и навигация (читает только gold)
 ├── ui.py                         # Общие компоненты UI, кэш и построитель графа DFG
 ├── config.json                   # Единственный источник порогов, правил и определений
 ├── requirements.txt              # Зафиксированные зависимости рантайма приложения
@@ -90,8 +90,8 @@ ProcessAnalysis/HW3_ProcessMining/
 ### Основной вариант: Streamlit Community Cloud
 1. Опубликуйте репозиторий на GitHub (в индексе хранятся только код, компактный слой `artifacts/gold/` ~1.2 МБ и `events.parquet` 25.4 МБ; тяжёлый `artifacts/silver/` исключён через `.gitignore`).
 2. В панели [share.streamlit.io](https://share.streamlit.io) создайте приложение из репозитория:
-   - **Main file path:** `ProcessAnalysis/HW3_ProcessMining/app.py`
-   - Рабочая директория в Streamlit Cloud автоматически устанавливается в корень репозитория, подхватывая `.streamlit/config.toml` из корня и `ProcessAnalysis/HW3_ProcessMining/requirements.txt` рядом с `app.py`.
+   - **Main file path:** `ProcessAnalysis/HW3_ProcessMining/Главная.py`
+   - Рабочая директория в Streamlit Cloud автоматически устанавливается в корень репозитория, подхватывая `.streamlit/config.toml` из корня и `ProcessAnalysis/HW3_ProcessMining/requirements.txt` рядом с `Главная.py`.
 
 ### Резервный вариант: GitHub Pages (статика без сервера)
 Файл `ProcessAnalysis/HW3_ProcessMining/report/index.html` полностью автономен и может раздаваться напрямую через GitHub Pages или открываться локально двойным кликом.

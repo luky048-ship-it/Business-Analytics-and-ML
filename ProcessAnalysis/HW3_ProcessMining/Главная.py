@@ -1,7 +1,7 @@
 """HW3 Process Mining Diagnostic Tool — Entrypoint (Home).
 
 Reads only artifacts/gold/*. Launches from repository root:
-    streamlit run ProcessAnalysis/HW3_ProcessMining/app.py
+    streamlit run ProcessAnalysis/HW3_ProcessMining/Главная.py
 """
 
 from __future__ import annotations
